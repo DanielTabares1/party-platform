@@ -1,0 +1,23 @@
+{
+  "name": "party-platform",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": "26.15.1"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome lint apps packages *.json",
+    "format": "biome format --write apps packages *.json",
+    "format:check": "biome format apps packages *.json",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "turbo": "2.11.18",
+    "typescript": "7.1.2"
+  }
+}
