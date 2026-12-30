@@ -12,6 +12,8 @@ M0 - Project Foundation
   configurable endpoints and automated multiplayer tests.
 - M0-003 - Integrated Phaser 3 with a reusable React host, lifecycle tests
   and a development-only [rendering demo](RENDERING.md).
+- M0-004 - Added [continuous integration](../.github/workflows/ci.yml)
+  for pull requests and pushes to `main`, and defined LF line endings.
 
 ## Next task
 
@@ -33,6 +35,7 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passed with eight tests.
-Chromium verified animation, 16:9 scaling at three viewport sizes, StrictMode
-cleanup and remount, and a shared counter increment.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm install --frozen-lockfile`,
+`pnpm check` (eight tests) and `pnpm build` passed locally. The installed
+Colyseus declarations matched the patch. The workflow YAML was checked
+locally. Execution on GitHub Actions is still unverified.

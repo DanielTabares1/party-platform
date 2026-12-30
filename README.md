@@ -45,6 +45,24 @@ The pnpm patch for `@colyseus/sdk` 0.18.11 keeps the two HTTP DELETE overloads'
 generic defaults consistent with their constraints under TypeScript 7.
 It changes declarations only. Recheck the patch when upgrading the SDK.
 
+## Continuous integration
+
+GitHub Actions runs [CI](.github/workflows/ci.yml) on pull requests targeting
+`main` and pushes to `main`. A newer run cancels the previous run for the
+same pull request or branch. The job has a 15-minute timeout.
+
+To reproduce CI locally, use the Node.js version in `.nvmrc` and the pnpm
+version in `package.json` (`packageManager`). Run from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+CI caches the pnpm store by lockfile hash. Every run installs dependencies
+and applies the Colyseus patch declared in `pnpm-workspace.yaml`.
+`pnpm check` includes the production build. A failure in any step fails CI.
+
 ## Workspace commands
 
 | Command | Purpose |
