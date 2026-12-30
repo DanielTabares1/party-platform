@@ -47,6 +47,13 @@ Do not read every document by default.
 - Do not change public contracts silently.
 - Do not modify architecture decisions without approval.
 - Never expose secrets or credentials.
+- Prefer stable compatible dependency versions over patches.
+- Never modify installed dependencies directly.
+- Use reproducible package manager patches only when justified.
+- Stop and report filesystem permission issues.
+- Never bypass permission issues by recreating or relocating source directories.
+- Never store source backups in build or cache directories.
+- Preserve existing file line endings unless normalization is explicitly requested.
 
 ## Context efficiency
 

@@ -19,6 +19,32 @@ Stop both processes with Ctrl+C.
 The server imports the shared `HealthResponse` type from
 `@party/contracts` in `packages/contracts`. This package exports types only.
 
+## Multiplayer smoke test
+
+Run `pnpm dev` and open the web app in two tabs. Click the increment button
+in either tab. Both counters should advance by one after the server accepts
+the command. Closing a tab leaves the room. Reload after a connection failure.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Server bind address |
+| `PORT` | `3000` | Shared HTTP and WebSocket port |
+| `VITE_SERVER_URL` | `http://127.0.0.1:3000` | Public server URL used by the development client |
+
+Set these variables in the shell before starting both apps. For example,
+
+```sh
+PORT=3100 VITE_SERVER_URL=http://127.0.0.1:3100 pnpm dev
+```
+
+The server dev script passes `--dev` to register the in-memory `smoke` room.
+The room is disabled without this flag or when `NODE_ENV=production`.
+The production web build excludes the test UI.
+
+The pnpm patch for `@colyseus/sdk` 0.18.11 keeps the two HTTP DELETE overloads'
+generic defaults consistent with their constraints under TypeScript 7.
+It changes declarations only. Recheck the patch when upgrading the SDK.
+
 ## Workspace commands
 
 | Command | Purpose |
@@ -27,6 +53,6 @@ The server imports the shared `HealthResponse` type from
 | `pnpm format` | Format workspace source and JSON configuration. |
 | `pnpm format:check` | Check formatting without writing files. |
 | `pnpm typecheck` | Check all three packages with strict TypeScript. |
-| `pnpm test` | Run React rendering and HTTP smoke tests. Local ports must be available. |
+| `pnpm test` | Run React, HTTP and multiplayer tests. Local ports must be available. |
 | `pnpm build` | Build the web app and server into their respective `dist/` directories. |
 | `pnpm check` | Run lint, format checks, type checks, tests and builds. |

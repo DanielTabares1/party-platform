@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import test from "node:test";
-import { createAppServer } from "../src/server.ts";
+import { start } from "./start.ts";
 
-test("GET /health returns JSON and unknown routes return 404", async () => {
-  await using server = createAppServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert(address && typeof address === "object");
-  const base = `http://127.0.0.1:${address.port}`;
+test("GET /health returns JSON and unknown routes return 404", async (t) => {
+  const base = await start(t);
 
   const response = await fetch(`${base}/health`);
   assert.equal(response.status, 200);

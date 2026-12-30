@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+allowBuilds:
+  msgpackr-extract: false
+
+patchedDependencies:
+  "@colyseus/sdk@0.18.11": patches/colyseus-sdk-0.18.11.patch

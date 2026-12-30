@@ -4,12 +4,20 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "dev": "node --watch src/index.ts",
+    "dev": "node --watch src/index.ts --dev",
     "build": "tsc --project tsconfig.build.json",
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.12",
-    "@party/contracts": "workspace:*"
+    "@colyseus/sdk": "0.18.11",
+    "@party/contracts": "workspace:*",
+    "@types/debug": "4.1.13",
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.12"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.18.31",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "0.18.6"
   }
 }
