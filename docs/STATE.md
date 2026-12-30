@@ -10,6 +10,8 @@ M0 - Project Foundation
 - M0-001 - Initialized the TypeScript monorepo, web app and HTTP server.
 - M0-002 - Integrated Colyseus with a development-only shared counter,
   configurable endpoints and automated multiplayer tests.
+- M0-003 - Integrated Phaser 3 with a reusable React host, lifecycle tests
+  and a development-only [rendering demo](RENDERING.md).
 
 ## Next task
 
@@ -31,9 +33,6 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, a clean workspace passed
-`pnpm install --frozen-lockfile`, `pnpm check` (including all six tests)
-and a separate uncached `pnpm build`. The lockfile remained unchanged.
-In isolated runs without the patch, all three compiler versions passed
-`pnpm test` and `pnpm build` separately but failed `pnpm check` during
-type checking.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passed with eight tests.
+Chromium verified animation, 16:9 scaling at three viewport sizes, StrictMode
+cleanup and remount, and a shared counter increment.
