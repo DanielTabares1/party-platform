@@ -21,19 +21,37 @@ status role. Buttons and inputs have a 48-pixel minimum height, visible keyboard
 focus, and disabled or validation states. Global styles honor
 `prefers-reduced-motion`.
 
-The development preview is available at `/` when running `pnpm dev`. It
-includes the host and controller layout samples plus the existing Colyseus and
-Phaser smoke tools. Vite's production build excludes the preview modules.
+The production application routes are `/` (main menu), `/host` (host entry)
+and `/join` (player entry). Unknown paths render a not-found screen. In the
+development server, `/__dev` opens the host and controller layout samples plus
+the existing Colyseus and Phaser smoke tools. Vite's production build excludes
+the development route and preview modules.
+
+Client-side navigation uses React Router links and does not reload the page.
+Vite serves direct route requests and refreshes through its SPA fallback. A
+future production static host must rewrite application routes to `index.html`
+so direct navigation and refresh work there as well; no hosting configuration
+is included in this milestone.
+
+The main menu uses the existing color, type, spacing, radius and shadow tokens.
+Its illustrative creatures are CSS shapes created for this screen, so they do
+not load external assets. Navigation uses short CSS transitions and honors
+`prefers-reduced-motion`.
 
 ## Browser verification
 
 Reviewed in Brave DevTools responsive emulation on 2026-12-31 at 1280x720,
-1920x1080, 360x800 and 800x360. The host and controller samples reflowed at
-each size; no horizontal overflow was visible. Mobile buttons and inputs
-rendered at the declared 48-pixel minimum height. The controller stays in one
-column in portrait and uses the compact two-column treatment in landscape.
-The browser was at 125% zoom, with DevTools device emulation set to Fit to
-window.
+1920x1080, 360x800 and 800x360. The menu and entry routes fit at all four
+sizes; no horizontal overflow was visible. At 800x360, the compact landscape
+layout keeps both navigation actions and the original CSS illustration in
+view. Host and controller samples also reflowed correctly. Mobile buttons and
+inputs rendered at the declared 48-pixel minimum height. The browser was at
+125% zoom, with DevTools device emulation set to Fit to window.
+
+Direct navigation and refresh were checked on `/host` and `/join`. Clicking
+from the menu to `/join` changed the route without a document request. Keyboard
+focus uses the shared visible focus treatment; physical mobile devices were
+not part of this browser review.
 
 The browser's Colyseus smoke widget showed its expected connection failure
 because only the web dev server was running. The automated Colyseus and Phaser

@@ -34,10 +34,16 @@ M2
   controller layout samples, a development-only preview, component tests and
   usage documentation. Responsive browser review covered all four requested
   viewports.
+- M2-002 - Added the production main menu, React Router navigation at `/`,
+  `/host` and `/join`, a not-found route, responsive CSS artwork and entry
+  screens that identify unfinished functionality. Moved existing previews and
+  smoke tools to the development-only `/__dev` route, and documented route and
+  SPA fallback expectations. Brave DevTools review covered all four requested
+  viewports, direct route refresh and client-side navigation.
 
 ## Next task
 
-M2-002 - Navigation and main menu.
+M2-003 - Host integration with Colyseus.
 
 ## Blockers
 
@@ -68,8 +74,9 @@ None.
 
 On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. Also ran
 `pnpm exec turbo run typecheck test build --force` with zero cached tasks:
-all 7 tasks passed, including 25 server tests and 5 web tests. Biome lint and
-format checks passed. M1-006 adds real concurrent admission and room lifecycle
-coverage; local simulation does not measure production load or physical
-devices. The server suite passes without Node `MaxListenersExceededWarning`
-after disabling process signal handlers on its ephemeral test servers.
+all 7 tasks passed, including 25 server tests and 11 web tests. Biome lint and
+format checks passed. The M2-002 responsive review covered 1280x720, 1920x1080,
+360x800 and 800x360; direct navigation and refresh worked on supported Vite
+routes, and menu navigation did not reload the document. The server suite
+passes without Node `MaxListenersExceededWarning` after disabling process
+signal handlers on its ephemeral test servers.
