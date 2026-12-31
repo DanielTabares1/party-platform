@@ -1,5 +1,7 @@
 import { Link, Route, Routes } from "react-router";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { createHostRoom, type HostRoomStatus } from "./host-room";
+import { Button, ConnectionStatus } from "./ui";
 import "./styles.css";
 
 const SmokeTest = import.meta.env.DEV
@@ -107,6 +109,7 @@ export function MainMenu() {
 
 function EntryPage({ type }: { type: "host" | "join" }) {
   const isHost = type === "host";
+  if (isHost) return <HostPage />;
   const title = isHost
     ? "La pantalla grande te espera."
     : "Tu teléfono, tu control.";
@@ -139,6 +142,149 @@ function EntryPage({ type }: { type: "host" | "join" }) {
           </span>{" "}
           Esta experiencia estará disponible pronto.
         </p>
+      </section>
+    </main>
+  );
+}
+
+function HostPage() {
+  const [status, setStatus] = useState<HostRoomStatus | undefined>();
+  const [creating, setCreating] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const creatingRef = useRef(false);
+  const sessionRef = useRef<ReturnType<typeof createHostRoom> | undefined>(
+    undefined,
+  );
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      sessionRef.current?.dispose();
+      sessionRef.current = undefined;
+    };
+  }, []);
+
+  const createRoom = () => {
+    if (creatingRef.current || sessionRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    setClosing(false);
+    setStatus(undefined);
+    const session = createHostRoom(
+      import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000",
+      (next) => {
+        if (!mountedRef.current) return;
+        setStatus(next);
+        if (next.kind === "error") {
+          sessionRef.current = undefined;
+          setClosing(false);
+        }
+        if (next.kind === "closed") {
+          sessionRef.current = undefined;
+          setClosing(false);
+        }
+      },
+    );
+    sessionRef.current = session;
+    void session.ready
+      .catch(() => undefined)
+      .finally(() => {
+        creatingRef.current = false;
+        if (mountedRef.current) setCreating(false);
+      });
+  };
+
+  const closeRoom = () => {
+    if (!sessionRef.current || closing) return;
+    setClosing(true);
+    sessionRef.current.close();
+  };
+
+  const room = status?.kind === "connected" ? status.room : undefined;
+  const message =
+    status?.kind === "error"
+      ? status.message
+      : status?.kind === "disconnected"
+        ? "Se perdió la conexión con la sala. La sala podría seguir activa durante la recuperación del servidor."
+        : status?.kind === "closed"
+          ? "La sala se cerró correctamente."
+          : undefined;
+
+  return (
+    <main className="entry-screen entry-host">
+      <header className="menu-header">
+        <Link className="brand-mark" to="/" aria-label="Party Platform, inicio">
+          <span className="brand-icon" aria-hidden="true">
+            P
+          </span>
+          <span>
+            Party <em>Platform</em>
+          </span>
+        </Link>
+        <Link className="back-link" to="/">
+          ← <span>Volver al inicio</span>
+        </Link>
+      </header>
+      <section
+        className="entry-content host-content"
+        aria-labelledby="entry-title"
+      >
+        <span className="entry-symbol" aria-hidden="true">
+          ▣
+        </span>
+        <p className="eyebrow">MODO PANTALLA COMPARTIDA</p>
+        <h1 id="entry-title">La pantalla grande te espera.</h1>
+        {creating ? (
+          <p className="entry-status" role="status">
+            Conectando con el servidor y creando tu sala…
+          </p>
+        ) : room ? (
+          <div className="host-room" aria-live="polite">
+            <ConnectionStatus
+              state={room.hostConnected ? "connected" : "disconnected"}
+              label="Sala"
+            />
+            <p className="host-code-label">CÓDIGO PARA UNIRSE</p>
+            <p className="host-room-code">{room.code}</p>
+            <p className="host-player-count">
+              {room.playerCount} / {room.maxPlayers} jugadores
+            </p>
+            <Button
+              type="button"
+              className="host-close-button"
+              disabled={closing}
+              onClick={closeRoom}
+            >
+              {closing ? "Cerrando sala…" : "Cerrar sala"}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <p className="entry-status" role={message ? "status" : undefined}>
+              <span className="status-icon" aria-hidden="true">
+                ✦
+              </span>{" "}
+              {message ??
+                "Crea una sala y comparte su código para que tus amigos se unan."}
+            </p>
+            {status?.kind !== "disconnected" && (
+              <Button
+                type="button"
+                className="host-create-button"
+                disabled={creating}
+                onClick={createRoom}
+              >
+                {creating
+                  ? "Creando sala…"
+                  : status?.kind === "error"
+                    ? "Intentar de nuevo"
+                    : "Crear sala"}
+              </Button>
+            )}
+          </>
+        )}
       </section>
     </main>
   );

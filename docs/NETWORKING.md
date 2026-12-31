@@ -55,3 +55,22 @@ disconnects the entire room and releases its code.
 
 The `smoke` room remains development-only and is not part of the party room
 contract.
+
+## Web host lifecycle (M2-003)
+
+The production `/host` route creates a `party` room only after the host
+activates **Crear sala**, using the same `VITE_SERVER_URL` endpoint as the
+development smoke client (default `http://127.0.0.1:3000`). The host consumes
+the public synchronized snapshot for its server-generated access code, player
+count, capacity and host connection status. It never creates room codes or
+supplies host identity.
+
+The host's **Cerrar sala** action sends the existing authorized `host:close`
+message. The interface reports closure after the room leaves in response to
+that request; an unexpected leave is shown as a connection loss and is not
+reported as confirmed closure. Leaving `/host` intentionally leaves the owned
+Colyseus session, which closes the room through the server's existing host
+leave behavior. A room creation that resolves after navigation is immediately
+left, allowing that same server behavior to dispose the late room. The client
+removes its state, error and leave listeners when the host route unmounts.
+Automatic frontend reconnection and browser session recovery are not included.

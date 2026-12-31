@@ -676,6 +676,56 @@ button {
   color: var(--color-text-muted);
   font-size: 1rem;
 }
+.host-content {
+  padding-block: 36px;
+}
+.host-content .entry-status {
+  max-width: 560px;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.6;
+}
+.host-create-button,
+.host-close-button {
+  min-width: 220px;
+  min-height: 60px;
+  margin-top: 12px;
+  padding-inline: 28px;
+  font-size: 1.1rem;
+}
+.host-room {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.host-code-label {
+  margin: 18px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: 0.16em;
+}
+.host-room-code {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: clamp(3.4rem, 9vw, 7rem);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-shadow: 0 5px 0 var(--color-button-depth);
+}
+.host-player-count {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: clamp(1.2rem, 2.5vw, 1.7rem);
+  font-weight: var(--font-weight-heavy);
+}
+.host-close-button {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  box-shadow: 0 4px 0 var(--color-surface);
+}
 .status-icon {
   color: var(--color-accent);
 }

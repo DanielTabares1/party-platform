@@ -24,19 +24,19 @@ test("the home page presents both navigation actions", () => {
   assert.match(html, /href="\/join"[^>]*>[\s\S]*Unirse a partida/);
 });
 
-test("host and player entry routes explain their unfinished state and return home", () => {
-  for (const [path, title, mode] of [
-    ["/host", "La pantalla grande te espera.", "MODO PANTALLA COMPARTIDA"],
-    ["/join", "Tu teléfono, tu control.", "MODO CONTROL MÓVIL"],
-  ]) {
-    const html = renderRoute(path);
-    assert.ok(html.includes(title));
-    assert.ok(html.includes(mode));
-    assert.match(html, /estará disponible pronto/);
-    assert.match(html, /href="\/"[^>]*>← <span>Volver al inicio<\/span>/);
-  }
-});
+test("host route offers explicit room creation and player entry remains a placeholder", () => {
+  const host = renderRoute("/host");
+  assert.match(host, /La pantalla grande te espera\./);
+  assert.match(host, /MODO PANTALLA COMPARTIDA/);
+  assert.match(host, /Crear sala/);
+  assert.match(host, /href="\/"[^>]*>.*Volver al inicio/);
 
+  const player = renderRoute("/join");
+  assert.match(player, /Tu tel/);
+  assert.match(player, /MODO CONTROL/);
+  assert.match(player, /disponible pronto/);
+  assert.match(player, /href="\/"[^>]*>.*Volver al inicio/);
+});
 test("unknown routes show a way back to the main menu", () => {
   const html = renderRoute("/no-existe");
   assert.match(html, /RUTA NO ENCONTRADA/);
