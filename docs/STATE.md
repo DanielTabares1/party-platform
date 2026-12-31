@@ -2,7 +2,7 @@
 
 ## Active milestone
 
-M1
+M2
 
 ## Completed
 
@@ -30,10 +30,14 @@ M1
 - M1-006 - Expanded real-client multiplayer integration coverage for concurrent
   16-player admission, synchronized state convergence, expired recovery,
   capacity recovery, room isolation, closure and repeated room cleanup.
+- M2-001 - Added centralized visual tokens, reusable UI primitives, host and
+  controller layout samples, a development-only preview, component tests and
+  usage documentation. Responsive browser review covered all four requested
+  viewports.
 
 ## Next task
 
-No further M1 task is specified yet. M1 is complete.
+M2-002 - Navigation and main menu.
 
 ## Blockers
 
@@ -42,6 +46,10 @@ None.
 ## Known limitations
 
 - The smoke room is for development only and keeps state in memory.
+- Browser smoke widgets require the web and server dev processes together;
+  browser review of the M2-001 preview ran with only the web process, so the
+  Colyseus widget displayed its expected connection failure. Automated
+  multiplayer smoke tests passed.
 - Local integration tests do not establish production scalability, internet
   performance or physical mobile browser compatibility. Colyseus Core 0.18.31
   registers process shutdown handlers for every `Server` instance during

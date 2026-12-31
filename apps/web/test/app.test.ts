@@ -12,6 +12,6 @@ test("the home page renders the platform heading", async (t) => {
   const { App } = await vite.ssrLoadModule("/src/App.tsx");
   assert.match(
     renderToStaticMarkup(createElement(App)),
-    /<h1>Party Platform<\/h1>/,
+    /<h1 class="app-title">Party <span>Platform<\/span><\/h1>/,
   );
 });

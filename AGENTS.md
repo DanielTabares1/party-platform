@@ -57,6 +57,8 @@ Do not read every document by default.
 - Maintain compatibility with Windows and Linux.
 - Avoid platform-specific shell commands in package scripts.
 - Never require administrator privileges for routine development.
+- When waiting for asynchronous state changes, check
+  the current state before subscribing to future events.
 
 ## Context efficiency
 
