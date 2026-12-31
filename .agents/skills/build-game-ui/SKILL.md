@@ -1,4 +1,3 @@
-
 ---
 name: build-game-ui
 description: Implement or update Party Platform interfaces using the existing design system. Use for menus, host screens, lobbies, mobile controllers and reusable visual components. Do not use for backend-only tasks.

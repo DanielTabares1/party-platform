@@ -25,8 +25,28 @@ test("players sharing a nickname remain distinct by ID", () => {
     new RoomError("DUPLICATE_PLAYER_ID"),
   );
   assert.deepEqual(room.snapshot().players, [
-    { id: "one", nickname: "Ada", connected: true },
-    { id: "two", nickname: "Ada", connected: true },
+    {
+      id: "one",
+      nickname: "Ada",
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
+    {
+      id: "two",
+      nickname: "Ada",
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
   ]);
   room.removePlayer("one");
   assert.throws(
@@ -34,7 +54,17 @@ test("players sharing a nickname remain distinct by ID", () => {
     new RoomError("PLAYER_NOT_FOUND"),
   );
   assert.deepEqual(room.snapshot().players, [
-    { id: "two", nickname: "Ada", connected: true },
+    {
+      id: "two",
+      nickname: "Ada",
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
   ]);
 });
 
@@ -54,8 +84,28 @@ test("IDs must be nonblank and trimmed nicknames must have 1 to 20 Unicode code 
   room.addPlayer("one", " X ");
   room.addPlayer("two", ` ${longest} `);
   assert.deepEqual(room.snapshot().players, [
-    { id: "one", nickname: "X", connected: true },
-    { id: "two", nickname: longest, connected: true },
+    {
+      id: "one",
+      nickname: "X",
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
+    {
+      id: "two",
+      nickname: longest,
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
   ]);
 });
 
@@ -101,7 +151,57 @@ test("snapshots cannot change membership, player data or room status", () => {
   Reflect.set(state.players, "length", 0);
   Reflect.set(state, "status", "CLOSED");
   assert.deepEqual(room.snapshot().players, [
-    { id: "one", nickname: "Ada", connected: true },
+    {
+      id: "one",
+      nickname: "Ada",
+      connected: true,
+      avatar: {
+        color: "purple",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      },
+    },
   ]);
   assert.equal(room.snapshot().status, "LOBBY");
+});
+
+test("players receive a valid default avatar and invalid updates preserve it", () => {
+  const room = new PartyRoom();
+  room.addPlayer("one", "Ada");
+  const before = room.snapshot().players[0]?.avatar;
+  assert.deepEqual(before, {
+    color: "purple",
+    body: "round",
+    eyes: "normal",
+    mouth: "smile",
+  });
+  room.setPlayerAvatar("one", {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
+  assert.deepEqual(room.snapshot().players[0]?.avatar, {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
+  assert.throws(
+    () =>
+      room.setPlayerAvatar("one", {
+        color: "#fff",
+        body: "round",
+        eyes: "normal",
+        mouth: "smile",
+      }),
+    new RoomError("INVALID_AVATAR"),
+  );
+  assert.deepEqual(room.snapshot().players[0]?.avatar, {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
 });

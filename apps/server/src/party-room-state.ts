@@ -4,6 +4,12 @@ export const PublicPlayerNetworkState = schema({
   id: t.string(),
   nickname: t.string(),
   connected: t.boolean().default(true),
+  avatar: schema({
+    color: t.string(),
+    body: t.string(),
+    eyes: t.string(),
+    mouth: t.string(),
+  }),
 });
 
 export const PartyRoomNetworkState = schema({

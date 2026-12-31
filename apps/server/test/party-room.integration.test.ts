@@ -49,6 +49,17 @@ function trackRoom<T extends Room<unknown, PublicPartyRoomState>>(
   return room;
 }
 
+function avatarOf(player: PublicPartyRoomState["players"][number] | undefined) {
+  return player
+    ? {
+        color: player.avatar.color,
+        body: player.avatar.body,
+        eyes: player.avatar.eyes,
+        mouth: player.avatar.mouth,
+      }
+    : undefined;
+}
+
 test("host creation exposes isolated public state and rejects direct admission", {
   timeout: 10000,
 }, async (t) => {
@@ -153,9 +164,22 @@ test("players retain identity and slot across a temporary disconnect", {
   const joined = await nextState(player);
   const playerId = joined.players[0].id;
   const token = player.reconnectionToken;
+  player.send("player:avatar:update", {
+    color: "lavender",
+    body: "bean",
+    eyes: "closed",
+    mouth: "happy",
+  });
+  await waitForState(
+    host,
+    (state) => state.players[0]?.avatar.color === "lavender",
+  );
   assert.equal("reconnectionToken" in joined, false);
   player.reconnection.enabled = false;
-  const disconnectedState = waitForPlayerCount(host, 1);
+  const disconnectedState = waitForState(
+    host,
+    (state) => state.players[0]?.connected === false,
+  );
   await player.leave(false);
   const disconnected = await disconnectedState;
   assert.equal(disconnected.players[0].connected, false);
@@ -179,6 +203,12 @@ test("players retain identity and slot across a temporary disconnect", {
   );
   assert.equal(restored.players[0].id, playerId);
   assert.equal(restored.players[0].connected, true);
+  assert.deepEqual(avatarOf(restored.players[0]), {
+    color: "lavender",
+    body: "bean",
+    eyes: "closed",
+    mouth: "happy",
+  });
   assert.equal(recovered.roomId, player.roomId);
   await recovered.leave();
   await host.leave();
@@ -614,4 +644,92 @@ test("expired recovery tokens fail and repeated room cleanup preserves isolation
     });
     assert.equal(response.status, 404);
   }
+});
+
+test("authorized player avatar updates synchronize and host or other sessions cannot update", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t);
+  const host = trackRoom(
+    t,
+    await new Client(endpoint).create<PublicPartyRoomState>("party"),
+  );
+  const initial = await nextState(host);
+  const response = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Luna" }),
+  });
+  const player = trackRoom(
+    t,
+    await new Client(endpoint).consumeSeatReservation<PublicPartyRoomState>(
+      await response.json(),
+    ),
+  );
+  const secondResponse = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Luna" }),
+  });
+  trackRoom(
+    t,
+    await new Client(endpoint).consumeSeatReservation<PublicPartyRoomState>(
+      await secondResponse.json(),
+    ),
+  );
+  const admitted = await waitForPlayerCount(host, 2);
+  assert.deepEqual(avatarOf(admitted.players[0]), {
+    color: "purple",
+    body: "round",
+    eyes: "normal",
+    mouth: "smile",
+  });
+  player.send("player:avatar:update", {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
+  const changed = await waitForState(
+    host,
+    (state) => state.players[0]?.avatar.color === "teal",
+  );
+  assert.deepEqual(avatarOf(changed.players[0]), {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
+  assert.deepEqual(avatarOf(changed.players[1]), {
+    color: "purple",
+    body: "round",
+    eyes: "normal",
+    mouth: "smile",
+  });
+  assert.deepEqual(
+    avatarOf(player.state.players[0]),
+    avatarOf(changed.players[0]),
+  );
+  player.send("player:avatar:update", {
+    color: "#fff",
+    body: "round",
+    eyes: "normal",
+    mouth: "smile",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(
+    avatarOf(host.state.players[0]),
+    avatarOf(changed.players[0]),
+  );
+  host.send("player:avatar:update", {
+    color: "coral",
+    body: "round",
+    eyes: "normal",
+    mouth: "smile",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(
+    avatarOf(host.state.players[0]),
+    avatarOf(changed.players[0]),
+  );
 });

@@ -4,6 +4,7 @@ import { Client } from "@colyseus/sdk";
 import type { PublicPartyRoomState } from "@party/contracts";
 import { start } from "../../server/test/start.ts";
 import { createHostRoom, type HostRoomStatus } from "../src/host-room.ts";
+import { writeRecovery } from "../src/session-recovery.ts";
 
 test("host receives real admissions and confirms server-authorized closure", async (t) => {
   const endpoint = await start(t);
@@ -91,4 +92,65 @@ test("host receives real admissions and confirms server-authorized closure", asy
     ),
   ]);
   host.dispose();
+});
+
+test("host recovery restores the same room and authorized host session", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t);
+  const values = new Map<string, string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      sessionStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      },
+    },
+  });
+  t.after(() =>
+    previous
+      ? Object.defineProperty(globalThis, "window", previous)
+      : Reflect.deleteProperty(globalThis, "window"),
+  );
+  const original = await new Client(endpoint).create<PublicPartyRoomState>(
+    "party",
+  );
+  await new Promise<void>((resolve) =>
+    original.onStateChange.once(() => resolve()),
+  );
+  const code = original.state.code;
+  original.reconnection.enabled = false;
+  writeRecovery({
+    role: "host",
+    endpoint,
+    token: original.reconnectionToken,
+    code,
+  });
+  await original.leave(false);
+  const updates: HostRoomStatus[] = [];
+  const recovered = createHostRoom(endpoint, (status) => updates.push(status));
+  await recovered.ready;
+  const lobby = updates.find((status) => status.kind === "connected");
+  assert.equal(lobby?.kind, "connected");
+  if (lobby?.kind !== "connected") throw new Error("Host did not recover");
+  assert.equal(lobby.room.code, code);
+  assert.equal(lobby.room.playerCount, 0);
+  recovered.close();
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error("Recovered host could not close room")),
+      2000,
+    );
+    const check = () => {
+      if (updates.some((status) => status.kind === "closed")) {
+        clearTimeout(timeout);
+        resolve();
+      } else setTimeout(check, 10);
+    };
+    check();
+  });
+  recovered.dispose();
 });

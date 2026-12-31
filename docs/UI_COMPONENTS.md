@@ -27,6 +27,13 @@ development server, `/__dev` opens the host and controller layout samples plus
 the existing Colyseus and Phaser smoke tools. Vite's production build excludes
 the development route and preview modules.
 
+Once a host creates a room, `/host` transitions into the shared-screen lobby
+without creating another room. Its sixteen fixed player slots render the
+authoritative public room state, including duplicate nicknames and temporary
+disconnection status. The local QR and printed join URL target `/join?code=â€¦`;
+`VITE_PUBLIC_WEB_URL` can provide a reachable HTTP or HTTPS frontend origin.
+Loopback addresses are labeled as potentially unavailable to other devices.
+
 Client-side navigation uses React Router links and does not reload the page.
 Vite serves direct route requests and refreshes through its SPA fallback. A
 future production static host must rewrite application routes to `index.html`
@@ -57,3 +64,26 @@ The browser's Colyseus smoke widget showed its expected connection failure
 because only the web dev server was running. The automated Colyseus and Phaser
 smoke tests passed in `pnpm check`. No external fonts or decorative assets are
 loaded.
+
+## Player admission (M2-005)
+
+The mobile `/join` form accepts a six-character room code and a nickname of up
+to 20 characters. `?code=…` pre-fills and uppercases the code. The form uses
+the shared `TextInput`, `Panel`, `Button` and `ConnectionStatus` primitives.
+After server admission and Colyseus connection, it shows the confirmed player
+nickname, room connection and waiting message, with a working leave action.
+
+Responsive browser verification of the admission form at 360x800 and 800x360
+is pending. Automated rendering, frontend admission integration, and the
+workspace checks are recorded in `docs/STATE.md`.
+
+`Avatar` and `AvatarEditor` in `apps/web/src/Avatar.tsx` render the shared
+renderer-independent `AvatarConfig` with locally authored CSS shapes. The
+editor exposes only supported options, previews the draft, and submits it
+explicitly. Public contracts contain option identifiers only, never arbitrary
+colors or image data.
+
+M2-006 browser review status: the Computer Use browser access host was
+unavailable on 2026-12-31, so no real-browser claim is made for the avatar
+customization or lobby at 1280x720, 1920x1080, 360x800 or 800x360. Automated
+server and frontend tests and the workspace production build pass.

@@ -24,17 +24,20 @@ test("the home page presents both navigation actions", () => {
   assert.match(html, /href="\/join"[^>]*>[\s\S]*Unirse a partida/);
 });
 
-test("host route offers explicit room creation and player entry remains a placeholder", () => {
+test("host route offers explicit room creation and player route renders admission", () => {
   const host = renderRoute("/host");
   assert.match(host, /La pantalla grande te espera\./);
   assert.match(host, /MODO PANTALLA COMPARTIDA/);
   assert.match(host, /Crear sala/);
   assert.match(host, /href="\/"[^>]*>.*Volver al inicio/);
 
-  const player = renderRoute("/join");
-  assert.match(player, /Tu tel/);
+  const player = renderRoute("/join?code=abc234");
+  assert.match(player, /Únete a la partida/);
   assert.match(player, /MODO CONTROL/);
-  assert.match(player, /disponible pronto/);
+  assert.match(player, /Código de sala/);
+  assert.match(player, /Tu apodo/);
+  assert.match(player, /¡Unirme!/);
+  assert.match(player, /value="ABC234"/);
   assert.match(player, /href="\/"[^>]*>.*Volver al inicio/);
 });
 test("unknown routes show a way back to the main menu", () => {

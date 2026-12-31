@@ -1,7 +1,7 @@
 import { Room, ServerError, type Client } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import type { PartyRoomState } from "@party/contracts";
-import { normalizeNickname, PartyRoom } from "./party-room.ts";
+import { isAvatarConfig, normalizeNickname, PartyRoom } from "./party-room.ts";
 import type { RoomCodeRegistry } from "./room-codes.ts";
 import {
   PartyRoomNetworkState,
@@ -10,6 +10,8 @@ import {
 } from "./party-room-state.ts";
 
 const HOST_CLOSE_MESSAGE = "host:close";
+const PLAYER_IDENTITY_REQUEST = "player:identify";
+const PLAYER_AVATAR_UPDATE = "player:avatar:update";
 
 export class ColyseusPartyRoom extends Room<{
   state: PartyRoomNetworkStateInstance;
@@ -50,6 +52,36 @@ export class ColyseusPartyRoom extends Room<{
       this.onMessage(HOST_CLOSE_MESSAGE, (client) => {
         if (client.sessionId !== this.#hostSessionId || this.#closed) return;
         void this.closeRoom();
+      });
+      this.onMessage(PLAYER_IDENTITY_REQUEST, (client) => {
+        const playerId = this.#playerBySession.get(client.sessionId);
+        const player = this.#domain
+          ?.snapshot()
+          .players.find(({ id }) => id === playerId);
+        if (player)
+          client.send("player:identity", {
+            id: player.id,
+            nickname: player.nickname,
+          });
+      });
+      this.onMessage(PLAYER_AVATAR_UPDATE, (client, payload: unknown) => {
+        const playerId = this.#playerBySession.get(client.sessionId);
+        if (
+          !playerId ||
+          this.#closed ||
+          this.#domain?.snapshot().status !== "LOBBY"
+        )
+          return;
+        if (!isAvatarConfig(payload)) {
+          client.send("player:avatar:result", {
+            ok: false,
+            error: "INVALID_AVATAR",
+          });
+          return;
+        }
+        this.#domain.setPlayerAvatar(playerId, payload);
+        client.send("player:avatar:result", { ok: true });
+        this.syncPublicState();
       });
     } catch (error) {
       this.#roomCodes?.release(this.roomId);
@@ -191,6 +223,10 @@ export class ColyseusPartyRoom extends Room<{
       publicPlayer.id = player.id;
       publicPlayer.nickname = player.nickname;
       publicPlayer.connected = player.connected;
+      publicPlayer.avatar.color = player.avatar.color;
+      publicPlayer.avatar.body = player.avatar.body;
+      publicPlayer.avatar.eyes = player.avatar.eyes;
+      publicPlayer.avatar.mouth = player.avatar.mouth;
       this.state.players.push(publicPlayer);
     }
     void this.setMetadata({

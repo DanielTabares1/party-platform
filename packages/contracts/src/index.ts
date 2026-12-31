@@ -9,10 +9,26 @@ export type HostId = string;
 export type PlayerId = string;
 export type RoomStatus = "LOBBY" | "CLOSED";
 
+export type AvatarConfig = {
+  readonly color:
+    | "purple"
+    | "yellow"
+    | "teal"
+    | "coral"
+    | "blue"
+    | "green"
+    | "orange"
+    | "lavender";
+  readonly body: "round" | "square" | "bean";
+  readonly eyes: "normal" | "wide" | "closed";
+  readonly mouth: "happy" | "smile" | "surprised";
+};
+
 export type Player = {
   readonly id: PlayerId;
   readonly nickname: string;
   readonly connected: boolean;
+  readonly avatar: AvatarConfig;
 };
 
 export type PartyRoomState = {

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Client } from "@colyseus/sdk";
 import type { PublicPartyRoomState } from "@party/contracts";
-import { createHostRoom } from "../src/host-room.ts";
+import { createHostRoom, type HostRoomStatus } from "../src/host-room.ts";
+import { readRecovery } from "../src/session-recovery.ts";
 
 const initial: PublicPartyRoomState = {
   id: "server-room-id",
@@ -55,13 +56,25 @@ test("creates an authorized host room, follows public state and closes by host c
   const joined = {
     ...initial,
     playerCount: 1,
-    players: [{ id: "p1", nickname: "Ada", connected: true }],
+    players: [
+      {
+        id: "p1",
+        nickname: "Ada",
+        connected: true,
+        avatar: {
+          color: "purple",
+          body: "round",
+          eyes: "normal",
+          mouth: "smile",
+        } as const,
+      },
+    ],
   };
   stateChanges.emit(joined);
   assert.deepEqual(updates.at(-1), { kind: "connected", room: joined });
   session.close();
   assert.equal(send.mock.calls[0]?.arguments[0], "host:close");
-  leaves.emit(1000);
+  leaves.emit(4000);
   assert.deepEqual(updates.at(-1), { kind: "closed" });
   session.dispose();
   assert.equal(stateChanges.size(), 0);
@@ -105,8 +118,63 @@ test("creation failures report an actionable error", async (t) => {
     {
       kind: "error",
       message:
-        "No se pudo crear la sala. Revisa la conexión e inténtalo de nuevo.",
+        "No se pudo crear la sala. Revisa la conexion e intentalo de nuevo.",
     },
   ]);
+  session.dispose();
+});
+
+test("host keeps its recovery token through temporary loss and restores the lobby", async (t) => {
+  const values = new Map<string, string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      sessionStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      },
+    },
+  });
+  t.after(() =>
+    previous
+      ? Object.defineProperty(globalThis, "window", previous)
+      : Reflect.deleteProperty(globalThis, "window"),
+  );
+  const drops = signal<(code: number, reason?: string) => void>();
+  const reconnects = signal<() => void>();
+  const errors = signal<(code: number, reason?: string) => void>();
+  const changes = signal<(state: typeof initial) => void>();
+  const leaves = signal<(code: number, reason?: string) => void>();
+  const room = {
+    state: initial,
+    reconnection: { enabled: true, minUptime: 5000, maxRetries: 15 },
+    reconnectionToken: "room-id:private",
+    onDrop: drops.signal,
+    onReconnect: reconnects.signal,
+    onStateChange: changes.signal,
+    onError: errors.signal,
+    onLeave: leaves.signal,
+    send: t.mock.fn(),
+    leave: t.mock.fn(async () => 0),
+  };
+  t.mock.method(Client.prototype, "create", async () => room);
+  const statuses: HostRoomStatus[] = [];
+  const session = createHostRoom("http://server", (status) =>
+    statuses.push(status),
+  );
+  await session.ready;
+  assert.equal(room.reconnection.minUptime, 0);
+  assert.equal(room.reconnection.maxRetries, 8);
+  drops.emit(1006, "wifi off");
+  errors.emit(1006, "offline");
+  assert.equal(statuses.at(-1)?.kind, "reconnecting");
+  assert.ok(readRecovery("host", "http://server"));
+  reconnects.emit();
+  assert.equal(statuses.at(-1)?.kind, "connected");
+  leaves.emit(1006, "retry budget exhausted");
+  assert.equal(statuses.at(-1)?.kind, "expired");
+  assert.equal(readRecovery("host", "http://server"), undefined);
   session.dispose();
 });

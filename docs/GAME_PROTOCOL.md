@@ -30,6 +30,11 @@ reservation. Admission errors are JSON `{ "error": code }` with one of
 `INVALID_NICKNAME`, `UNAUTHORIZED_ADMISSION`, or `HOST_DISCONNECTED`.
 
 The server creates each player's UUID and binds it to the authorized session.
+After joining, a player client can send `player:identify`. The server resolves
+the sender's session to its player membership and replies privately with
+`player:identity` containing that player's server-generated ID and confirmed
+nickname. This request/reply is available only to an admitted session; the
+identity message is not part of synchronized public state.
 The synchronized `players` array contains only each player's public identity,
 nickname and connection status; `playerCount` equals authoritative domain
 membership. The host is excluded from this list and the 16 player slots.
@@ -47,3 +52,29 @@ state and is never included in synchronized room state or server logs. A
 successful recovery keeps the original player ID or host authority. Player
 expiration releases its slot; host expiration closes the room and releases its
 code. New player admissions are rejected while the host is disconnected.
+
+The browser keeps the current Colyseus reconnection token and minimum role
+context in `sessionStorage`, scoped to normalized server endpoint and host or
+player role. Tokens never appear in URLs, public room state, rendered text or
+logs. Reload recovery calls `Client.reconnect` with the stored token; it never
+rejoins by room code or creates a replacement session. The server remains
+authoritative about token validity and grace-period expiration. Failed reload
+recovery clears the stale record. Browser storage is best effort, so blocked
+storage disables reload recovery without breaking admission or departure.
+
+## Avatar customization (M2-006)
+
+Each public player includes `avatar: { color, body, eyes, mouth }`. Supported
+colors are `purple`, `yellow`, `teal`, `coral`, `blue`, `green`, `orange` and
+`lavender`; bodies are `round`, `square` and `bean`; eyes are `normal`, `wide`
+and `closed`; mouths are `happy`, `smile` and `surprised`. New players receive
+`{ color: "purple", body: "round", eyes: "normal", mouth: "smile" }`.
+
+An admitted player may send `player:avatar:update` with an `AvatarConfig`
+object while the room is in `LOBBY`. The server resolves ownership from the
+authorized sender session, validates each identifier and replies privately
+with `player:avatar:result` (`{ ok: true }` or
+`{ ok: false, error: "INVALID_AVATAR" }`). Invalid values leave the current
+configuration intact. Accepted configurations synchronize through public
+player state and remain on the same membership during temporary recovery.
+Host sessions and unadmitted clients cannot update a player.
