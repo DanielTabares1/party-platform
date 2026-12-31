@@ -2,7 +2,7 @@
 
 ## Active milestone
 
-M2
+M3
 
 ## Completed
 
@@ -132,6 +132,14 @@ visually inspected for the empty, partial and full host lobby and portrait and
 landscape avatar editor. Automated responsive checks covered 1280x720,
 1920x1080, 360x800 and 800x360; host and mobile pages had no horizontal
 overflow, and avatar/editor controls met the 48-pixel target check.
+
+## M3-001 - Controller input contracts
+
+- Added renderer-independent digital button, dpad and normalized analog input
+  contracts, an independent neutral state factory, and dependency-free runtime
+  validation for complete controller messages.
+- Added coverage for valid, malformed and boundary inputs. Documented the input
+  protocol, authority boundaries and future handling requirements.
 
 The E2E expiry case emits Colyseus' expected expired-token diagnostics. Existing
 unit tests also report their expected Colyseus reconnection diagnostics and the
