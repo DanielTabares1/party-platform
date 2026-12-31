@@ -19,3 +19,10 @@ export type PartyRoomState = {
   readonly status: RoomStatus;
   readonly players: readonly Player[];
 };
+
+export type PublicPartyRoomState = {
+  readonly id: RoomId;
+  readonly status: RoomStatus;
+  readonly playerCount: number;
+  readonly maxPlayers: 16;
+};

@@ -16,6 +16,8 @@ M1
   for pull requests and pushes to `main`, and defined LF line endings.
 - M1-001 - Implemented the room and player domain, public snapshots,
   membership rules and terminal room closure with six unit tests.
+- M1-002 - Integrated authoritative Colyseus party room creation, host-only
+  closure, public synchronized state, lifecycle cleanup and multiplayer tests.
 
 ## Next task
 
@@ -37,6 +39,6 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` (14 tests) and
-`pnpm build` passed locally. Server integration tests require permission
-to listen on 127.0.0.1. Execution on GitHub Actions is still unverified.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` and `pnpm build` pass.
+The suite includes 12 server tests, including room creation, isolation,
+admission rejection, host closure and host-disconnection cleanup.
