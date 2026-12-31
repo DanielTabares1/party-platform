@@ -160,3 +160,14 @@ unit tests also report their expected Colyseus reconnection diagnostics and the
 Vite test WebSocket port warning. The production build prints the existing
 React Router `use client` directive warning. GitHub Actions Linux has not run;
 physical mobile QR scanning and Wi-Fi interruption remain manual checks.
+
+- M3-003 - Completed reusable pointer and keyboard controller buttons,
+  renderer-independent digital state, and a development-only four-button
+  preview. Unit and Playwright coverage verifies sustained keyboard and touch
+  input, concurrent independent contacts, cancellation, focus loss, responsive
+  layouts and lifecycle cleanup. Portrait (360x800) and landscape (800x360)
+  screenshots were captured and visually inspected. Production output contains
+  no controller preview module or development route. Physical mobile
+  verification passed: sustained presses and simultaneous button interactions
+  work correctly. `pnpm.cmd test:e2e` passed (4 tests); `pnpm.cmd check`,
+  `pnpm.cmd build` and `git diff --check` passed.

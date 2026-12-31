@@ -60,3 +60,14 @@ Inspect existing components before implementing new ones.
 - Report visual verification results.
 - Report unavailable resolutions or browser limitations.
 - Execute the project's existing verification workflow.
+
+## Continuous input lifecycle
+
+- Preserve active input state across ordinary React
+  rerenders.
+- Keep input managers and lifecycle subscriptions stable.
+- Do not let changing callback identities trigger
+  input cleanup.
+- Test sustained input across rerenders.
+- Release inputs on intentional lifecycle boundaries,
+  cancellation, focus loss or disconnection.

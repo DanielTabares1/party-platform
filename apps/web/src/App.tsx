@@ -35,6 +35,9 @@ const PhaserDemo = import.meta.env.DEV
 const DesignPreview = import.meta.env.DEV
   ? lazy(() => import("./DesignPreview"))
   : null;
+const ControllerPreview = import.meta.env.DEV
+  ? lazy(() => import("./ControllerPreview"))
+  : null;
 
 export function MainMenu() {
   return (
@@ -619,6 +622,11 @@ function DevelopmentTools() {
       {DesignPreview && (
         <Suspense fallback={<p>Abriendo el preview…</p>}>
           <DesignPreview />
+        </Suspense>
+      )}
+      {ControllerPreview && (
+        <Suspense fallback={<p>Abriendo controles…</p>}>
+          <ControllerPreview />
         </Suspense>
       )}
       {SmokeTest && (
