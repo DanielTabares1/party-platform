@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { Client, type Room } from "@colyseus/sdk";
 import type { PublicPartyRoomState } from "@party/contracts";
 import { start } from "./start.ts";
@@ -34,6 +34,19 @@ function waitForState(
     };
     check(room.state);
   });
+}
+
+function trackRoom<T extends Room<unknown, PublicPartyRoomState>>(
+  t: TestContext,
+  room: T,
+) {
+  t.after(async () => {
+    await Promise.race([
+      room.leave().catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 250)),
+    ]);
+  });
+  return room;
 }
 
 test("host creation exposes isolated public state and rejects direct admission", {
@@ -435,4 +448,170 @@ test("admission validates codes and nicknames and enforces sixteen player slots"
   host.send("host:close");
   await new Promise<void>((resolve) => host.onLeave.once(() => resolve()));
   await host.leave();
+});
+
+test("sixteen real clients converge on one full room under concurrent admission", {
+  timeout: 20000,
+}, async (t) => {
+  const endpoint = await start(t);
+  const host = trackRoom(
+    t,
+    await new Client(endpoint).create<PublicPartyRoomState>("party"),
+  );
+  const initial = await nextState(host);
+  const responses = await Promise.all(
+    Array.from({ length: 20 }, (_, index) =>
+      fetch(`${endpoint}/party/join`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          code: initial.code,
+          nickname: `Concurrent ${index}`,
+        }),
+      }),
+    ),
+  );
+  const accepted = responses.filter((response) => response.status === 200);
+  const rejected = responses.filter((response) => response.status !== 200);
+  assert.equal(accepted.length, 16);
+  assert.equal(rejected.length, 4);
+  assert.ok(rejected.every((response) => response.status === 409));
+
+  const players = await Promise.all(
+    accepted.map(async (response) =>
+      trackRoom(
+        t,
+        await new Client(endpoint).consumeSeatReservation<PublicPartyRoomState>(
+          await response.json(),
+        ),
+      ),
+    ),
+  );
+  const hostFull = await waitForPlayerCount(host, 16);
+  assert.equal(hostFull.players.length, 16);
+  assert.equal(new Set(hostFull.players.map(({ id }) => id)).size, 16);
+
+  const clientStates = await Promise.all(
+    players.map((player) =>
+      player.state.playerCount === 16
+        ? Promise.resolve(player.state)
+        : waitForPlayerCount(player, 16),
+    ),
+  );
+  for (const state of clientStates) {
+    assert.equal(state.playerCount, 16);
+    assert.deepEqual(
+      [...state.players].map(({ id }) => id).sort(),
+      [...hostFull.players].map(({ id }) => id).sort(),
+    );
+  }
+
+  const extra = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Overflow" }),
+  });
+  assert.equal(extra.status, 409);
+  assert.equal((await extra.json()).error, "ROOM_FULL");
+  await Promise.all(players.map((player) => player.leave()));
+  assert.equal((await waitForPlayerCount(host, 0)).playerCount, 0);
+
+  const replacement = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Replacement" }),
+  });
+  assert.equal(replacement.status, 200);
+  trackRoom(
+    t,
+    await new Client(endpoint).consumeSeatReservation<PublicPartyRoomState>(
+      await replacement.json(),
+    ),
+  );
+});
+
+test("expired recovery tokens fail and repeated room cleanup preserves isolation", {
+  timeout: 15000,
+}, async (t) => {
+  const endpoint = await start(t, false, 0.1);
+  const makeHost = async () =>
+    trackRoom(
+      t,
+      await new Client(endpoint).create<PublicPartyRoomState>("party"),
+    );
+  const makePlayer = async (code: string, nickname: string) => {
+    const response = await fetch(`${endpoint}/party/join`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, nickname }),
+    });
+    assert.equal(response.status, 200);
+    return trackRoom(
+      t,
+      await new Client(endpoint).consumeSeatReservation<PublicPartyRoomState>(
+        await response.json(),
+      ),
+    );
+  };
+
+  const survivingHost = await makeHost();
+  const closingHost = await makeHost();
+  const [survivingState, closingState] = await Promise.all([
+    nextState(survivingHost),
+    nextState(closingHost),
+  ]);
+  const survivor = await makePlayer(survivingState.code, "Survivor");
+  const expiring = await makePlayer(closingState.code, "Expiring");
+  const closureTarget = await makePlayer(closingState.code, "Closure target");
+  await Promise.all([
+    nextState(survivor),
+    nextState(expiring),
+    nextState(closureTarget),
+  ]);
+  const recoveryToken = expiring.reconnectionToken;
+  expiring.reconnection.enabled = false;
+  const expiredAtHost = waitForPlayerCount(closingHost, 0);
+  await expiring.leave(false);
+  await expiredAtHost;
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await assert.rejects(
+    new Client(endpoint).reconnect<PublicPartyRoomState>(recoveryToken),
+  );
+
+  const survivorUnchanged = await waitForPlayerCount(survivingHost, 1);
+  assert.deepEqual(
+    [...survivorUnchanged.players].map(({ nickname }) => nickname),
+    ["Survivor"],
+  );
+  const closureTargetClosed = new Promise<void>((resolve) =>
+    closureTarget.onLeave.once(() => resolve()),
+  );
+  closingHost.send("host:close");
+  await closureTargetClosed;
+  await assert.equal(
+    (
+      await fetch(`${endpoint}/party/join`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: closingState.code, nickname: "Nope" }),
+      })
+    ).status,
+    404,
+  );
+  assert.equal((await waitForPlayerCount(survivingHost, 1)).playerCount, 1);
+  for (let index = 0; index < 4; index += 1) {
+    const host = await makeHost();
+    const state = await nextState(host);
+    const hostClosed = new Promise<void>((resolve) =>
+      host.onLeave.once(() => resolve()),
+    );
+    host.send("host:close");
+    await hostClosed;
+    const response = await fetch(`${endpoint}/party/join`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: state.code, nickname: "Nope" }),
+    });
+    assert.equal(response.status, 404);
+  }
 });

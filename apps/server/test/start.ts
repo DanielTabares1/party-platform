@@ -7,7 +7,11 @@ export async function start(
   development = false,
   reconnectionGracePeriodSeconds = 30,
 ) {
-  const server = createAppServer(development, reconnectionGracePeriodSeconds);
+  const server = createAppServer(
+    development,
+    reconnectionGracePeriodSeconds,
+    false,
+  );
   t.after(() => server.gracefullyShutdown(false));
   await server.listen(0, "127.0.0.1");
   const address = server.transport.server?.address();

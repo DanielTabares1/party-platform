@@ -15,6 +15,7 @@ import { normalizeNickname } from "./party-room.ts";
 export function createAppServer(
   development = false,
   reconnectionGracePeriodSeconds = getReconnectionGracePeriod(),
+  registerProcessShutdownHandlers = true,
 ) {
   const roomCodes = new RoomCodeRegistry();
   class RegisteredPartyRoom extends ColyseusPartyRoom {
@@ -25,6 +26,7 @@ export function createAppServer(
 
   return defineServer({
     greet: false,
+    gracefullyShutdown: registerProcessShutdownHandlers,
     transport: new WebSocketTransport(),
     rooms: {
       party: defineRoom(RegisteredPartyRoom),

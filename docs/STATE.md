@@ -27,10 +27,13 @@ M1
 - M1-005 - Added Colyseus player and host reconnection, configurable grace
   periods, public connection status, expiration cleanup, integration coverage
   and session recovery documentation.
+- M1-006 - Expanded real-client multiplayer integration coverage for concurrent
+  16-player admission, synchronized state convergence, expired recovery,
+  capacity recovery, room isolation, closure and repeated room cleanup.
 
 ## Next task
 
-No further M1 task is specified yet.
+No further M1 task is specified yet. M1 is complete.
 
 ## Blockers
 
@@ -39,7 +42,14 @@ None.
 ## Known limitations
 
 - The smoke room is for development only and keeps state in memory.
-- Multiplayer performance and mobile browser compatibility remain unvalidated.
+- Local integration tests do not establish production scalability, internet
+  performance or physical mobile browser compatibility. Colyseus Core 0.18.31
+  registers process shutdown handlers for every `Server` instance during
+  `bootRuntime()` and does not remove them from `gracefullyShutdown(false)`.
+  Repeated test-server instances caused Node listener count warnings. The
+  integration test harness now disables those handlers through Colyseus'
+  `gracefullyShutdown: false` option; production keeps the default handlers.
+  Reconnection rejection diagnostics in expiration tests are expected.
 - Keep TypeScript 7.1.2 with `patches/colyseus-sdk-0.18.11.patch`.
   Without the patch, TypeScript 7.1.2, 7.0.2 and 6.0.3 all report TS2344
   in both DELETE overloads in `@colyseus/sdk/build/HTTP.d.ts` (lines 93–94).
@@ -48,6 +58,10 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` and `pnpm build` pass after
-M1-005. The server suite includes 23 passing tests, including player and host
-recovery, grace expiration and concurrent recovery.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. Also ran
+`pnpm exec turbo run typecheck test build --force` with zero cached tasks:
+all 7 tasks passed, including 25 server tests and 5 web tests. Biome lint and
+format checks passed. M1-006 adds real concurrent admission and room lifecycle
+coverage; local simulation does not measure production load or physical
+devices. The server suite passes without Node `MaxListenersExceededWarning`
+after disabling process signal handlers on its ephemeral test servers.
