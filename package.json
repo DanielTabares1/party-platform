@@ -8,8 +8,10 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && pnpm typecheck:e2e",
+    "typecheck:e2e": "tsc --noEmit --project tsconfig.e2e.json",
     "test": "turbo run test",
+    "test:e2e": "playwright test",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@playwright/test": "^1.66.1",
     "turbo": "2.11.18",
     "typescript": "7.1.2"
   }

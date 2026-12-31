@@ -790,9 +790,9 @@ button {
 .lobby-room-code {
   margin: 0;
   color: var(--color-accent);
-  font-size: clamp(3rem, 6vw, 5.5rem);
+  font-size: clamp(2.8rem, 5.2vw, 4.5rem);
   font-weight: var(--font-weight-heavy);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   line-height: 1;
   text-shadow: 0 5px 0 var(--color-button-depth);
 }
@@ -860,7 +860,7 @@ button {
   position: relative;
   display: grid;
   min-width: 0;
-  min-height: clamp(72px, 12vh, 104px);
+  min-height: clamp(88px, 13vh, 124px);
   align-content: center;
   justify-items: center;
   gap: 3px;
@@ -896,7 +896,7 @@ button {
 }
 .player-avatar {
   display: grid;
-  width: clamp(24px, 4vh, 34px);
+  width: clamp(42px, 5.8vh, 60px);
   aspect-ratio: 1;
   place-items: center;
   color: var(--color-text-dark);
@@ -911,13 +911,14 @@ button {
 .player-name {
   width: 100%;
   overflow: hidden;
-  font-size: clamp(0.68rem, 1vw, 0.92rem);
+  text-align: center;
+  font-size: clamp(0.84rem, 1.05vw, 1.08rem);
   font-weight: var(--font-weight-heavy);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .player-state {
-  font-size: clamp(0.55rem, 0.76vw, 0.68rem);
+  font-size: clamp(0.72rem, 0.82vw, 0.82rem);
   white-space: nowrap;
 }
 .player-slot.is-occupied .player-state {
@@ -985,7 +986,7 @@ button {
     gap: 6px;
   }
   .player-slot {
-    min-height: 68px;
+    min-height: 76px;
   }
   .lobby-footer {
     align-items: end;
@@ -1004,11 +1005,11 @@ button {
     gap: 7px;
   }
   .player-slot {
-    min-height: 68px;
+    min-height: 72px;
     padding-block: 4px;
   }
   .player-avatar {
-    width: 24px;
+    width: 40px;
   }
   .lobby-qr-wrap {
     width: 125px;
@@ -1544,6 +1545,18 @@ button {
   .join-panel h1 {
     font-size: 1.8rem;
   }
+  .join-waiting {
+    gap: 8px;
+  }
+  .join-waiting .waiting-avatar {
+    width: 56px;
+  }
+  .join-player-name {
+    font-size: clamp(1.4rem, 4vw, 1.8rem);
+  }
+  .join-waiting > .entry-status {
+    font-size: 0.85rem;
+  }
   .join-intro {
     margin-top: 6px;
   }
@@ -1560,5 +1573,33 @@ button {
   }
   .join-form .join-submit {
     margin-top: 0;
+  }
+  .avatar-editor {
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .avatar-preview {
+    grid-column: 1;
+    grid-row: 1;
+    width: 56px;
+  }
+  .avatar-options {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .avatar-options fieldset {
+    padding: 4px;
+  }
+  .avatar-choice-row {
+    gap: 2px;
+  }
+  .avatar-choice-row button {
+    padding-inline: 6px;
+    font-size: 0.82rem;
+  }
+  .avatar-apply {
+    grid-column: 1 / -1;
   }
 }
