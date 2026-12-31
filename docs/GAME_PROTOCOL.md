@@ -100,10 +100,17 @@ directions as the dpad. Digital and analog controls are independent inputs.
 
 A neutral snapshot releases every button and sets both axes of both controls
 to zero. Clients send a complete snapshot when controls change and must send
-neutral state when no controls are active. The host renders synchronized game
-state; it does not treat controller input as authoritative game state. The
-server validates untrusted input and applies player intentions to its
-authoritative simulation. If a controller disconnects, future server handling
-must clear its active input to neutral. Rate limiting, input expiry, duplicate
-and stale sequence rejection, reset on disconnection, dynamic layouts and
-explicit short press/release transition handling remain future requirements.
+neutral state when no controls are active. The server accepts this message
+only from an admitted, connected player session, and derives the player ID
+from that session. Host messages and client-supplied identity fields are
+rejected. A room-local registry retains only the latest accepted snapshot and
+sequence; snapshots are private and are not synchronized through Colyseus
+schemas. Sequences must strictly increase within the current connection
+session; gaps are allowed. Invalid, duplicate and stale messages leave
+accepted state unchanged. Each player has a token bucket with a 60
+message/second refill rate and burst capacity of 15; attempts consume tokens
+even when malformed. Excess messages are discarded without acknowledgements.
+Disconnect neutralizes input, reconnection starts a neutral input session
+with a reset sequence and limit, and departure or room disposal removes
+retained state. Input inactivity expiry, dynamic layouts and explicit short
+press/release transition handling remain future requirements.

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { PartyRoomState } from "@party/contracts";
 import { isAvatarConfig, normalizeNickname, PartyRoom } from "./party-room.ts";
 import type { RoomCodeRegistry } from "./room-codes.ts";
+import { ControllerInputRegistry } from "./controller-input-registry.ts";
 import {
   PartyRoomNetworkState,
   type PartyRoomNetworkStateInstance,
@@ -12,6 +13,7 @@ import {
 const HOST_CLOSE_MESSAGE = "host:close";
 const PLAYER_IDENTITY_REQUEST = "player:identify";
 const PLAYER_AVATAR_UPDATE = "player:avatar:update";
+const CONTROLLER_INPUT = "controller:input";
 
 export class ColyseusPartyRoom extends Room<{
   state: PartyRoomNetworkStateInstance;
@@ -24,14 +26,17 @@ export class ColyseusPartyRoom extends Room<{
   readonly #reconnectionGracePeriodSeconds: number;
   #closed = false;
   readonly #playerBySession = new Map<string, string>();
+  readonly #controllerInputs: ControllerInputRegistry;
 
   constructor(
     roomCodes?: RoomCodeRegistry,
     reconnectionGracePeriodSeconds = 30,
+    controllerInputs = new ControllerInputRegistry(),
   ) {
     super();
     this.#roomCodes = roomCodes;
     this.#reconnectionGracePeriodSeconds = reconnectionGracePeriodSeconds;
+    this.#controllerInputs = controllerInputs;
   }
 
   async onCreate() {
@@ -82,6 +87,16 @@ export class ColyseusPartyRoom extends Room<{
         this.#domain.setPlayerAvatar(playerId, payload);
         client.send("player:avatar:result", { ok: true });
         this.syncPublicState();
+      });
+      this.onMessage(CONTROLLER_INPUT, (client, payload: unknown) => {
+        const playerId = this.#playerBySession.get(client.sessionId);
+        if (
+          !playerId ||
+          this.#closed ||
+          this.#domain?.snapshot().status !== "LOBBY"
+        )
+          return;
+        this.#controllerInputs.accept(playerId, payload);
       });
     } catch (error) {
       this.#roomCodes?.release(this.roomId);
@@ -136,6 +151,7 @@ export class ColyseusPartyRoom extends Room<{
         throw new ServerError(4409, "ROOM_FULL");
       }
       this.#playerBySession.set(client.sessionId, auth.id);
+      this.#controllerInputs.addPlayer(auth.id);
     }
     this.syncPublicState();
   }
@@ -155,6 +171,7 @@ export class ColyseusPartyRoom extends Room<{
     const playerId = this.#playerBySession.get(client.sessionId);
     if (!playerId) return;
     this.#domain?.setPlayerConnected(playerId, false);
+    this.#controllerInputs.disconnect(playerId);
     this.syncPublicState();
     void this.allowReconnection(
       client,
@@ -170,7 +187,10 @@ export class ColyseusPartyRoom extends Room<{
       this.#roomCodes?.setAdmissionAvailable(this.roomId, true);
     } else {
       const playerId = this.#playerBySession.get(client.sessionId);
-      if (playerId) this.#domain?.setPlayerConnected(playerId, true);
+      if (playerId) {
+        this.#domain?.setPlayerConnected(playerId, true);
+        this.#controllerInputs.reconnect(playerId);
+      }
     }
     this.syncPublicState();
   }
@@ -179,6 +199,7 @@ export class ColyseusPartyRoom extends Room<{
     const playerId = this.#playerBySession.get(client.sessionId);
     if (playerId) {
       this.#playerBySession.delete(client.sessionId);
+      this.#controllerInputs.removePlayer(playerId);
       this.#domain?.removePlayer(playerId);
       this.syncPublicState();
       return;
@@ -192,11 +213,13 @@ export class ColyseusPartyRoom extends Room<{
     this.#roomCodes?.release(this.roomId);
     this.#domain?.close();
     this.#closed = true;
+    this.#controllerInputs.clear();
   }
 
   private async closeRoom() {
     if (this.#closed) return;
     this.#closed = true;
+    this.#controllerInputs.clear();
     this.#domain?.close();
     this.#roomCodes?.release(this.roomId);
     this.state.status = "CLOSED";

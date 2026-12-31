@@ -11,16 +11,23 @@ import { ColyseusPartyRoom } from "./colyseus-party-room.ts";
 import { SmokeRoom } from "./smoke-room.ts";
 import { RoomCodeRegistry } from "./room-codes.ts";
 import { normalizeNickname } from "./party-room.ts";
+import { ControllerInputRegistry } from "./controller-input-registry.ts";
 
 export function createAppServer(
   development = false,
   reconnectionGracePeriodSeconds = getReconnectionGracePeriod(),
   registerProcessShutdownHandlers = true,
+  createControllerInputRegistry: () => ControllerInputRegistry = () =>
+    new ControllerInputRegistry(),
 ) {
   const roomCodes = new RoomCodeRegistry();
   class RegisteredPartyRoom extends ColyseusPartyRoom {
     constructor() {
-      super(roomCodes, reconnectionGracePeriodSeconds);
+      super(
+        roomCodes,
+        reconnectionGracePeriodSeconds,
+        createControllerInputRegistry(),
+      );
     }
   }
 
