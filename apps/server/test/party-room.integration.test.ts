@@ -60,8 +60,8 @@ test("host creation exposes isolated public state and rejects direct admission",
   );
 
   const [firstState, secondState] = await Promise.all([
-    nextState(first),
-    nextState(second),
+    waitForState(first, (state) => Boolean(state.id)),
+    waitForState(second, (state) => Boolean(state.id)),
   ]);
   assert.equal(firstState.status, "LOBBY");
   assert.equal(firstState.playerCount, 0);
