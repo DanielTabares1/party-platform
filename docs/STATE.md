@@ -141,6 +141,20 @@ overflow, and avatar/editor controls met the 48-pixel target check.
 - Added coverage for valid, malformed and boundary inputs. Documented the input
   protocol, authority boundaries and future handling requirements.
 
+## M3-002 - Authoritative input processing
+
+- Added a room-scoped, framework-independent registry for neutral and latest
+  accepted player state, monotonic sequence validation, defensive snapshots
+  and per-player token buckets (60 messages/second, burst 15).
+- Integrated `controller:input` with authorized player session lookup and
+  lifecycle reset/cleanup across drop, recovery, departure, closure and
+  disposal. Input remains private and is not synchronized in public schemas.
+- Added deterministic registry unit coverage and real Colyseus input/recovery
+  integration coverage. Updated `GAME_PROTOCOL.md` and `NETWORKING.md`.
+- On 2026-12-31, `pnpm.cmd check` passed (lint, formatting, typecheck, unit
+  tests and build); `pnpm.cmd test:e2e` passed (3 tests); `git diff --check`
+  passed. Server tests passed 37/37.
+
 The E2E expiry case emits Colyseus' expected expired-token diagnostics. Existing
 unit tests also report their expected Colyseus reconnection diagnostics and the
 Vite test WebSocket port warning. The production build prints the existing

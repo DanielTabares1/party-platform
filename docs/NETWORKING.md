@@ -60,6 +60,27 @@ ordering are not used to identify the local player. Leaving the route aborts
 pending HTTP work and leaves any late room connection. Automatic reconnect and
 reload recovery use the stored Colyseus session token as documented below.
 
+### Controller input (M3-002)
+
+Admitted player sessions may send `controller:input` with the M3-001 complete
+snapshot contract while the room is open. The room resolves the player from
+the authorized session map; host, unknown and unavailable sessions cannot
+change controller state. Client identity fields are not used. Input is
+collected privately in a registry owned by each party room and is not added to
+the public Colyseus schema. The registry stores only the latest accepted
+snapshot and sequence for each member.
+
+Sequences strictly increase within an input session, may skip values, and
+reset after successful reconnection. Invalid, duplicate and stale messages do
+not update input. A per-player token bucket refills at 60 messages per second
+and holds 15 messages. Every received attempt consumes a token, including
+malformed attempts; excess messages are discarded without per-message replies
+or logs. Temporary disconnection neutralizes input while preserving the
+membership and seat. Reconnection keeps the player ID and resets input state,
+sequence and rate limit. Voluntary leave or expiration removes the entry, and
+room closure or disposal clears the registry. See the controller contract in
+`GAME_PROTOCOL.md` for the payload shape.
+
 For local development, start the server and web app with `pnpm dev`. Open
 `/host`, create a room, then scan its QR or visit `/join?code=ROOMCODE` on a
 second browser/device. Enter an apodo and confirm it appears in the host lobby;

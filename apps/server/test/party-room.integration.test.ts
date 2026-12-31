@@ -3,6 +3,7 @@ import test, { type TestContext } from "node:test";
 import { Client, type Room } from "@colyseus/sdk";
 import type { PublicPartyRoomState } from "@party/contracts";
 import { start } from "./start.ts";
+import { ControllerInputRegistry } from "../src/controller-input-registry.ts";
 
 function nextState(room: Room<unknown, PublicPartyRoomState>) {
   return new Promise<PublicPartyRoomState>((resolve) =>
@@ -213,6 +214,107 @@ test("players retain identity and slot across a temporary disconnect", {
   await recovered.leave();
   await host.leave();
 });
+
+test("controller input is private, authorized, room scoped and reset on recovery", {
+  timeout: 10000,
+}, async (t) => {
+  const registries: ControllerInputRegistry[] = [];
+  const endpoint = await start(t, false, 2, () => {
+    const registry = new ControllerInputRegistry();
+    registries.push(registry);
+    return registry;
+  });
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  const hostState = await nextState(host);
+  const admission = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: hostState.code, nickname: "Ada" }),
+  });
+  const player = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await admission.json());
+  const joined = await nextState(player);
+  const playerId = joined.players[0].id;
+  const state = {
+    buttons: { a: "pressed", b: "released", x: "released", y: "released" },
+    dpad: { x: 0, y: 0 },
+    joystick: { x: 0, y: 0 },
+  } as const;
+
+  host.send("controller:input", { sequence: 0, state });
+  player.send("controller:input", {
+    sequence: 0,
+    state,
+    forgedPlayerId: "other",
+  });
+  player.send("controller:input", { sequence: 1, state });
+  const registry = registries[0];
+  assert(registry);
+  await waitUntil(() => registry.snapshot(playerId)?.sequence === 1);
+  assert.equal(registry.snapshot(playerId)?.state.buttons.a, "pressed");
+  assert.equal(registry.snapshot(playerId)?.sequence, 1);
+  assert.equal(joined.players[0].id, playerId);
+
+  const otherHost = await new Client(endpoint).create<PublicPartyRoomState>(
+    "party",
+  );
+  const otherHostState = await nextState(otherHost);
+  const otherAdmission = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: otherHostState.code, nickname: "Bea" }),
+  });
+  const otherPlayer = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await otherAdmission.json());
+  const otherJoined = await nextState(otherPlayer);
+  const otherRegistry = registries[1];
+  assert(otherRegistry);
+  const otherInput = {
+    ...state,
+    buttons: { a: "released", b: "pressed", x: "released", y: "released" },
+  } as const;
+  otherPlayer.send("controller:input", { sequence: 0, state: otherInput });
+  await waitUntil(
+    () => otherRegistry.snapshot(otherJoined.players[0].id)?.sequence === 0,
+  );
+  assert.equal(otherRegistry.snapshot(playerId), undefined);
+  assert.equal(registry.snapshot(otherJoined.players[0].id), undefined);
+
+  const token = player.reconnectionToken;
+  player.reconnection.enabled = false;
+  const disconnected = waitUntil(
+    () => registry.snapshot(playerId)?.connected === false,
+  );
+  await player.leave(false);
+  await disconnected;
+  assert.equal(registry.snapshot(playerId)?.state.buttons.a, "released");
+  const recovered = await new Client(endpoint).reconnect<PublicPartyRoomState>(
+    token,
+  );
+  const recoveredState = await nextState(recovered);
+  assert.equal(recoveredState.players[0].id, playerId);
+  assert.equal(registry.snapshot(playerId)?.sequence, undefined);
+  recovered.send("controller:input", { sequence: 0, state });
+  await waitUntil(() => registry.snapshot(playerId)?.sequence === 0);
+  assert.equal(registry.snapshot(playerId)?.state.buttons.a, "pressed");
+  await recovered.leave();
+  assert.equal(registry.snapshot(playerId), undefined);
+  await host.leave();
+  assert.equal(registry.snapshot(playerId), undefined);
+  await otherPlayer.leave();
+  await otherHost.leave();
+  assert.equal(otherRegistry.snapshot(otherJoined.players[0].id), undefined);
+});
+
+async function waitUntil(predicate: () => boolean) {
+  const deadline = Date.now() + 2000;
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for state");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 test("only one concurrent recovery can claim a disconnected player session", {
   timeout: 10000,
