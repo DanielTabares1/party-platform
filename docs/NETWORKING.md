@@ -74,3 +74,23 @@ leave behavior. A room creation that resolves after navigation is immediately
 left, allowing that same server behavior to dispose the late room. The client
 removes its state, error and leave listeners when the host route unmounts.
 Automatic frontend reconnection and browser session recovery are not included.
+
+## Shared-screen lobby and player QR (M2-004)
+
+After host creation, `/host` renders the lobby from the same Colyseus host
+session and its synchronized `PublicPartyRoomState`. The lobby displays the
+server code, server occupancy and public player membership; it does not keep a
+second player list. A disconnected member remains in its slot until the server
+removes that member.
+
+The lobby generates its QR locally in the browser with `qrcode@1.5.4` (MIT),
+which is compatible with the current Vite browser build. It contains only
+`{frontend-origin}/join?code={public-room-code}` and does not use an external QR
+service. By default the frontend origin is `window.location.origin`. Set
+`VITE_PUBLIC_WEB_URL` at frontend build time to an HTTP or HTTPS origin that
+player devices can reach, for example `https://play.example`. The value must
+contain only the origin (no path, query, fragment or credentials); invalid
+values show a configuration error and suppress the QR. Loopback origins such
+as `localhost` and `127.0.0.1` are marked as potentially unreachable from
+other devices. The `/join` route retains the `code` query parameter for the
+player admission work in M2-005.

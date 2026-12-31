@@ -40,14 +40,22 @@ M2
   smoke tools to the development-only `/__dev` route, and documented route and
   SPA fallback expectations. Brave DevTools review covered all four requested
   viewports, direct route refresh and client-side navigation.
+- M2-004 implementation - Added the synchronized sixteen-slot host lobby,
+  local room-code QR, public-origin validation, loopback notice, player
+  connection states and join/leave motion. Added frontend lobby and QR tests,
+  and documented `VITE_PUBLIC_WEB_URL`. `pnpm check` passes; real-browser
+  review remains pending because the Computer Use browser host was unavailable.
 
 ## Next task
 
-M2-003 - Host integration with Colyseus.
+M2-004 - Real-browser review at 1280x720 and 1920x1080, with empty, partial
+and full lobby states. Continue with M2-005 after that review.
 
 ## Blockers
 
-None.
+- The browser verification host was unavailable during M2-004 review. The
+  lobby layouts and interactive QR rendering still need visual verification
+  at the required resolutions.
 
 ## Known limitations
 
@@ -72,10 +80,11 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. Also ran
-`pnpm exec turbo run typecheck test build --force` with zero cached tasks:
-all 7 tasks passed, including 25 server tests and 11 web tests. Biome lint and
-format checks passed. The M2-002 responsive review covered 1280x720, 1920x1080,
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. It ran Biome lint
+and format checks, typecheck, 25 server tests, 21 web tests and builds for all
+workspace packages. Expected Colyseus reconnection rejection diagnostics
+appeared during passing server tests. The M2-002 responsive review covered
+1280x720, 1920x1080,
 360x800 and 800x360; direct navigation and refresh worked on supported Vite
 routes, and menu navigation did not reload the document. The server suite
 passes without Node `MaxListenersExceededWarning` after disabling process

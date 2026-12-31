@@ -27,6 +27,13 @@ development server, `/__dev` opens the host and controller layout samples plus
 the existing Colyseus and Phaser smoke tools. Vite's production build excludes
 the development route and preview modules.
 
+Once a host creates a room, `/host` transitions into the shared-screen lobby
+without creating another room. Its sixteen fixed player slots render the
+authoritative public room state, including duplicate nicknames and temporary
+disconnection status. The local QR and printed join URL target `/join?code=…`;
+`VITE_PUBLIC_WEB_URL` can provide a reachable HTTP or HTTPS frontend origin.
+Loopback addresses are labeled as potentially unavailable to other devices.
+
 Client-side navigation uses React Router links and does not reload the page.
 Vite serves direct route requests and refreshes through its SPA fallback. A
 future production static host must rewrite application routes to `index.html`

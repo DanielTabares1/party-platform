@@ -1,7 +1,8 @@
 import { Link, Route, Routes } from "react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createHostRoom, type HostRoomStatus } from "./host-room";
-import { Button, ConnectionStatus } from "./ui";
+import { Lobby } from "./HostLobby";
+import { Button } from "./ui";
 import "./styles.css";
 
 const SmokeTest = import.meta.env.DEV
@@ -203,6 +204,21 @@ function HostPage() {
   };
 
   const room = status?.kind === "connected" ? status.room : undefined;
+  if (room) {
+    return (
+      <Lobby
+        room={room}
+        onClose={closeRoom}
+        closing={closing}
+        configuredOrigin={import.meta.env.VITE_PUBLIC_WEB_URL}
+        currentOrigin={
+          typeof window === "undefined"
+            ? "http://localhost"
+            : window.location.origin
+        }
+      />
+    );
+  }
   const message =
     status?.kind === "error"
       ? status.message
@@ -240,26 +256,6 @@ function HostPage() {
           <p className="entry-status" role="status">
             Conectando con el servidor y creando tu sala…
           </p>
-        ) : room ? (
-          <div className="host-room" aria-live="polite">
-            <ConnectionStatus
-              state={room.hostConnected ? "connected" : "disconnected"}
-              label="Sala"
-            />
-            <p className="host-code-label">CÓDIGO PARA UNIRSE</p>
-            <p className="host-room-code">{room.code}</p>
-            <p className="host-player-count">
-              {room.playerCount} / {room.maxPlayers} jugadores
-            </p>
-            <Button
-              type="button"
-              className="host-close-button"
-              disabled={closing}
-              onClick={closeRoom}
-            >
-              {closing ? "Cerrando sala…" : "Cerrar sala"}
-            </Button>
-          </div>
         ) : (
           <>
             <p className="entry-status" role={message ? "status" : undefined}>
