@@ -1251,3 +1251,125 @@ button {
     animation-iteration-count: 1;
   }
 }
+.join-content {
+  display: grid;
+  width: min(100%, 520px);
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  margin-inline: auto;
+  padding: var(--space-6) 0;
+}
+.join-content > .eyebrow {
+  margin: 0;
+}
+.join-content .entry-symbol {
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  font-size: 2rem;
+}
+.join-panel {
+  width: 100%;
+  padding: clamp(20px, 6vw, 36px);
+  text-align: left;
+}
+.join-panel h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 7vw, 2.7rem);
+  line-height: 1.1;
+  text-align: center;
+}
+.join-intro {
+  margin: 12px 0 4px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  text-align: center;
+}
+.join-form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.join-form .field {
+  gap: var(--space-2);
+  font-size: 0.9rem;
+  font-weight: var(--font-weight-bold);
+}
+.join-form .party-input {
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+.join-form .field:first-child .party-input {
+  font-size: 1.4rem;
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: 0.14em;
+}
+.join-submit {
+  width: 100%;
+  min-height: 56px;
+  margin-top: var(--space-2);
+  font-size: 1.05rem;
+}
+.join-error {
+  margin: 0;
+  color: var(--color-error-text);
+  line-height: 1.5;
+}
+.join-waiting {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+}
+.join-waiting .entry-status {
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+}
+.join-player-name {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: clamp(2rem, 8vw, 3.5rem);
+  font-weight: var(--font-weight-heavy);
+  overflow-wrap: anywhere;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .join-content {
+    grid-template-columns: 64px 1fr;
+    align-content: center;
+    gap: 8px 20px;
+    width: min(100%, 720px);
+    padding-block: 12px;
+  }
+  .join-content > .entry-symbol {
+    grid-row: 1 / span 2;
+  }
+  .join-content > .eyebrow {
+    justify-self: start;
+  }
+  .join-panel {
+    grid-column: 2;
+    padding: 18px 24px;
+  }
+  .join-panel h1 {
+    font-size: 1.8rem;
+  }
+  .join-intro {
+    margin-top: 6px;
+  }
+  .join-form {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: 10px 16px;
+    margin-top: 12px;
+  }
+  .join-form .join-submit,
+  .join-form .entry-status,
+  .join-form .join-error {
+    grid-column: 1 / -1;
+  }
+  .join-form .join-submit {
+    margin-top: 0;
+  }
+}

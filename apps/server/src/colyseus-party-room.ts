@@ -10,6 +10,7 @@ import {
 } from "./party-room-state.ts";
 
 const HOST_CLOSE_MESSAGE = "host:close";
+const PLAYER_IDENTITY_REQUEST = "player:identify";
 
 export class ColyseusPartyRoom extends Room<{
   state: PartyRoomNetworkStateInstance;
@@ -50,6 +51,17 @@ export class ColyseusPartyRoom extends Room<{
       this.onMessage(HOST_CLOSE_MESSAGE, (client) => {
         if (client.sessionId !== this.#hostSessionId || this.#closed) return;
         void this.closeRoom();
+      });
+      this.onMessage(PLAYER_IDENTITY_REQUEST, (client) => {
+        const playerId = this.#playerBySession.get(client.sessionId);
+        const player = this.#domain
+          ?.snapshot()
+          .players.find(({ id }) => id === playerId);
+        if (player)
+          client.send("player:identity", {
+            id: player.id,
+            nickname: player.nickname,
+          });
       });
     } catch (error) {
       this.#roomCodes?.release(this.roomId);

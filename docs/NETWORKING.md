@@ -51,6 +51,22 @@ immediately. Colyseus reconnection tokens authorize recovery for the same
 session; tokens are not part of public state or logs. Host closure locks and
 disconnects the entire room and releases its code.
 
+The `/join` browser route validates and normalizes the code and nickname before
+posting to the admission endpoint. It consumes the returned Colyseus seat
+reservation and waits for the room connection plus a private `player:identify`
+request/reply to confirm its server-generated player ID. The player ID is
+matched against synchronized public membership; nickname equality and array
+ordering are not used to identify the local player. Leaving the route aborts
+pending HTTP work and leaves any late room connection. The browser does not
+automatically recover a dropped session.
+
+For local development, start the server and web app with `pnpm dev`. Open
+`/host`, create a room, then scan its QR or visit `/join?code=ROOMCODE` on a
+second browser/device. Enter an apodo and confirm it appears in the host lobby;
+use **Salir de la sala** to confirm removal. The automated web integration test
+also exercises real admission, duplicate nicknames and voluntary leave against
+the local Colyseus server.
+
 ## Development smoke room
 
 The `smoke` room remains development-only and is not part of the party room
@@ -94,3 +110,19 @@ values show a configuration error and suppress the QR. Loopback origins such
 as `localhost` and `127.0.0.1` are marked as potentially unreachable from
 other devices. The `/join` route retains the `code` query parameter for the
 player admission work in M2-005.
+
+## working Local network commands for dev runtime
+
+for backend: 
+```pwsh
+$env:HOST = "192.168.101.6"
+$env:PORT = "3000"
+pnpm.cmd --filter @party/server dev`
+```
+
+for frontend:
+```pwsh
+$env:VITE_SERVER_URL = "http://192.168.101.6:3000"
+$env:VITE_PUBLIC_WEB_URL = "http://192.168.101.6:5173"
+pnpm.cmd --filter @party/web exec vite --host 192.168.101.6 --port 5173 --strictPort
+```

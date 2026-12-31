@@ -45,17 +45,23 @@ M2
   connection states and join/leave motion. Added frontend lobby and QR tests,
   and documented `VITE_PUBLIC_WEB_URL`. `pnpm check` passes; real-browser
   review remains pending because the Computer Use browser host was unavailable.
+- M2-005 - Added the mobile `/join` admission form, QR code prefill, normalized
+  client validation, private server-authoritative player identity confirmation,
+  Colyseus waiting and departure lifecycle, error and disconnection states,
+  frontend integration coverage, and admission/development documentation.
+  Responsive browser review at 360x800 and 800x360 remains pending.
 
 ## Next task
 
 M2-004 - Real-browser review at 1280x720 and 1920x1080, with empty, partial
-and full lobby states. Continue with M2-005 after that review.
+and full lobby states; M2-005 - Real-browser review at 360x800 and 800x360.
 
 ## Blockers
 
 - The browser verification host was unavailable during M2-004 review. The
   lobby layouts and interactive QR rendering still need visual verification
-  at the required resolutions.
+  at the required resolutions. The M2-005 join layout also needs responsive
+  verification at its required mobile resolutions.
 
 ## Known limitations
 
@@ -81,11 +87,12 @@ and full lobby states. Continue with M2-005 after that review.
 ## Last verification
 
 On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. It ran Biome lint
-and format checks, typecheck, 25 server tests, 21 web tests and builds for all
+and format checks, typecheck, 25 server tests, 26 web tests and builds for all
 workspace packages. Expected Colyseus reconnection rejection diagnostics
 appeared during passing server tests. The M2-002 responsive review covered
-1280x720, 1920x1080,
-360x800 and 800x360; direct navigation and refresh worked on supported Vite
-routes, and menu navigation did not reload the document. The server suite
-passes without Node `MaxListenersExceededWarning` after disabling process
-signal handlers on its ephemeral test servers.
+1280x720, 1920x1080, 360x800 and 800x360; direct navigation and refresh worked
+on supported Vite routes, and menu navigation did not reload the document.
+Browser review for M2-004 and M2-005 remains pending because the Computer Use
+browser host was unavailable on 2026-12-31. The server suite passes without
+Node `MaxListenersExceededWarning` after disabling process signal handlers on
+its ephemeral test servers.

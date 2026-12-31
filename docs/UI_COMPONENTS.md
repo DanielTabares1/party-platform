@@ -64,3 +64,15 @@ The browser's Colyseus smoke widget showed its expected connection failure
 because only the web dev server was running. The automated Colyseus and Phaser
 smoke tests passed in `pnpm check`. No external fonts or decorative assets are
 loaded.
+
+## Player admission (M2-005)
+
+The mobile `/join` form accepts a six-character room code and a nickname of up
+to 20 characters. `?code=…` pre-fills and uppercases the code. The form uses
+the shared `TextInput`, `Panel`, `Button` and `ConnectionStatus` primitives.
+After server admission and Colyseus connection, it shows the confirmed player
+nickname, room connection and waiting message, with a working leave action.
+
+Responsive browser verification of the admission form at 360x800 and 800x360
+is pending. Automated rendering, frontend admission integration, and the
+workspace checks are recorded in `docs/STATE.md`.

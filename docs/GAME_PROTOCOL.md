@@ -30,6 +30,11 @@ reservation. Admission errors are JSON `{ "error": code }` with one of
 `INVALID_NICKNAME`, `UNAUTHORIZED_ADMISSION`, or `HOST_DISCONNECTED`.
 
 The server creates each player's UUID and binds it to the authorized session.
+After joining, a player client can send `player:identify`. The server resolves
+the sender's session to its player membership and replies privately with
+`player:identity` containing that player's server-generated ID and confirmed
+nickname. This request/reply is available only to an admitted session; the
+identity message is not part of synchronized public state.
 The synchronized `players` array contains only each player's public identity,
 nickname and connection status; `playerCount` equals authoritative domain
 membership. The host is excluded from this list and the 16 player slots.

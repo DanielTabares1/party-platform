@@ -1,8 +1,19 @@
-import { Link, Route, Routes } from "react-router";
+import {
+  Link,
+  Route,
+  Routes,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createHostRoom, type HostRoomStatus } from "./host-room";
 import { Lobby } from "./HostLobby";
-import { Button } from "./ui";
+import { Button, ConnectionStatus, Panel, TextInput } from "./ui";
+import {
+  createPlayerRoom,
+  normalizeJoinInput,
+  type PlayerRoomStatus,
+} from "./player-room";
 import "./styles.css";
 
 const SmokeTest = import.meta.env.DEV
@@ -286,6 +297,190 @@ function HostPage() {
   );
 }
 
+function JoinPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [code, setCode] = useState(() =>
+    (searchParams.get("code") ?? "").toUpperCase(),
+  );
+  const [nickname, setNickname] = useState("");
+  const [status, setStatus] = useState<PlayerRoomStatus | undefined>();
+  const [connecting, setConnecting] = useState(false);
+  const [errors, setErrors] = useState<{ code?: string; nickname?: string }>(
+    {},
+  );
+  const activeRef = useRef(false);
+  const sessionRef = useRef<ReturnType<typeof createPlayerRoom> | undefined>(
+    undefined,
+  );
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      activeRef.current = false;
+      sessionRef.current?.dispose();
+      sessionRef.current = undefined;
+    };
+  }, []);
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (activeRef.current || sessionRef.current) return;
+    const normalized = normalizeJoinInput(code, nickname);
+    setCode(normalized.code);
+    setNickname(normalized.nickname);
+    const nextErrors = {
+      code: normalized.codeError,
+      nickname: normalized.nicknameError,
+    };
+    setErrors(nextErrors);
+    if (nextErrors.code || nextErrors.nickname) return;
+    activeRef.current = true;
+    setConnecting(true);
+    setStatus(undefined);
+    const session = createPlayerRoom(
+      import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000",
+      normalized.code,
+      normalized.nickname,
+      (next) => {
+        if (!mountedRef.current) return;
+        setStatus(next);
+        if (
+          next.kind === "error" ||
+          next.kind === "disconnected" ||
+          next.kind === "closed"
+        ) {
+          session.dispose();
+          activeRef.current = false;
+          sessionRef.current = undefined;
+          setConnecting(false);
+        }
+      },
+    );
+    sessionRef.current = session;
+    void session.ready
+      .catch(() => undefined)
+      .finally(() => {
+        if (mountedRef.current) setConnecting(false);
+      });
+  };
+
+  const leave = () => {
+    sessionRef.current?.leave();
+    sessionRef.current = undefined;
+    activeRef.current = false;
+    navigate("/");
+  };
+
+  const connected = status?.kind === "connected" ? status : undefined;
+  const terminal = status?.kind === "closed" || status?.kind === "disconnected";
+  return (
+    <main className="entry-screen entry-join">
+      <header className="menu-header">
+        <Link className="brand-mark" to="/" aria-label="Party Platform, inicio">
+          <span className="brand-icon" aria-hidden="true">
+            P
+          </span>
+          <span>
+            Party <em>Platform</em>
+          </span>
+        </Link>
+        <Link className="back-link" to="/">
+          ← <span>Volver al inicio</span>
+        </Link>
+      </header>
+      <section className="join-content" aria-labelledby="entry-title">
+        <span className="entry-symbol" aria-hidden="true">
+          ✦
+        </span>
+        <p className="eyebrow">MODO CONTROL MÓVIL</p>
+        {connected ? (
+          <Panel className="join-panel join-waiting">
+            <h1 id="entry-title">¡Ya estás en la fiesta!</h1>
+            <p className="join-player-name">{connected.player.nickname}</p>
+            <ConnectionStatus state="connected" label="Sala" />
+            <p className="entry-status" role="status">
+              Esperando a que empiece el juego…
+            </p>
+            <Button type="button" className="join-submit" onClick={leave}>
+              Salir de la sala
+            </Button>
+          </Panel>
+        ) : terminal ? (
+          <Panel className="join-panel">
+            <h1 id="entry-title">
+              {status.kind === "closed"
+                ? "La sala se cerró."
+                : "Se perdió la conexión."}
+            </h1>
+            <p className="entry-status" role="status">
+              {status.kind === "closed"
+                ? "El anfitrión cerró la sala."
+                : "Tu conexión con la sala se interrumpió. No intentaremos crear otra sesión automáticamente."}
+            </p>
+            <Button
+              type="button"
+              className="join-submit"
+              onClick={() => navigate("/")}
+            >
+              Volver al menú
+            </Button>
+          </Panel>
+        ) : (
+          <Panel className="join-panel">
+            <h1 id="entry-title">Únete a la partida.</h1>
+            <p className="join-intro">
+              Escribe el código de la pantalla grande y elige tu apodo.
+            </p>
+            <form className="join-form" onSubmit={submit} noValidate>
+              <TextInput
+                label="Código de sala"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                error={errors.code}
+                autoComplete="off"
+                autoCapitalize="characters"
+                enterKeyHint="next"
+                maxLength={6}
+                disabled={connecting}
+              />
+              <TextInput
+                label="Tu apodo"
+                value={nickname}
+                onChange={(event) => setNickname(event.target.value)}
+                error={errors.nickname}
+                autoComplete="nickname"
+                enterKeyHint="go"
+                maxLength={20}
+                disabled={connecting}
+              />
+              {connecting ? (
+                <p className="entry-status" role="status">
+                  <ConnectionStatus state="connecting" label="Sala" />{" "}
+                  Conectando con la sala…
+                </p>
+              ) : status?.kind === "error" ? (
+                <p className="join-error" role="alert">
+                  {status.message}
+                </p>
+              ) : null}
+              <Button
+                type="submit"
+                className="join-submit"
+                disabled={connecting}
+              >
+                {connecting ? "Conectando…" : "¡Unirme!"}
+              </Button>
+            </form>
+          </Panel>
+        )}
+      </section>
+    </main>
+  );
+}
+
 function NotFound() {
   return (
     <main className="entry-screen not-found-screen">
@@ -341,7 +536,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<MainMenu />} />
       <Route path="/host" element={<EntryPage type="host" />} />
-      <Route path="/join" element={<EntryPage type="join" />} />
+      <Route path="/join" element={<JoinPage />} />
       {import.meta.env.DEV && (
         <Route path="/__dev" element={<DevelopmentTools />} />
       )}
