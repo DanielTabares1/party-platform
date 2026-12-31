@@ -77,3 +77,27 @@ and applies the Colyseus patch declared in `pnpm-workspace.yaml`.
 | `pnpm test` | Run React, HTTP and multiplayer tests. Local ports must be available. |
 | `pnpm build` | Build the web app and server into their respective `dist/` directories. |
 | `pnpm check` | Run lint, format checks, type checks, tests and builds. |
+
+## End-to-end browser tests
+
+The Playwright suite launches the real web app and Colyseus server on the
+dedicated local ports 4173 and 4310, then closes both processes after the run.
+It uses isolated Chromium contexts for player sessions, writes a local HTML
+report to `playwright-report/`, and keeps browser execution separate from the
+faster `pnpm check` command.
+
+Install Chromium once, then run the E2E suite from the repository root:
+
+```sh
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+On Windows PowerShell, use `pnpm.cmd` if the script execution policy blocks
+`pnpm.ps1`. CI uses a frozen lockfile install and installs Chromium with its
+Linux system dependencies. Failure screenshots, traces, videos and the HTML
+report are written under `test-results/` and `playwright-report/`; Git ignores
+these generated artifacts. CI uploads failure screenshots and videos but
+excludes traces because they include browser network records. The tests use
+real HTTP admission and WebSocket connections and never print recovery
+credentials.

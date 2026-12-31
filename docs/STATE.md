@@ -43,21 +43,19 @@ M2
 - M2-004 implementation - Added the synchronized sixteen-slot host lobby,
   local room-code QR, public-origin validation, loopback notice, player
   connection states and join/leave motion. Added frontend lobby and QR tests,
-  and documented `VITE_PUBLIC_WEB_URL`. `pnpm check` passes; real-browser
-  review remains pending because the Computer Use browser host was unavailable.
+  and documented `VITE_PUBLIC_WEB_URL`. `pnpm check` passes; real-browser review completed in Chromium under M2-008.
 - M2-005 - Added the mobile `/join` admission form, QR code prefill, normalized
   client validation, private server-authoritative player identity confirmation,
   Colyseus waiting and departure lifecycle, error and disconnection states,
   frontend integration coverage, and admission/development documentation.
-  Responsive browser review at 360x800 and 800x360 remains pending.
+  Responsive browser verification at 360x800 and 800x360 completed in M2-008.
 
 - M2-006 - Added renderer-independent avatar contracts and server validation,
   authorized player-scoped avatar updates, synchronized public avatar state,
   reconnect-preserved domain configuration, a local CSS avatar renderer, mobile
   preview/customization and host lobby rendering. Added domain and real-client
   synchronization tests and documented contracts and rendering conventions.
-  `pnpm check` passes. Responsive real-browser review remains pending because
-  the Computer Use browser access host was unavailable on 2026-12-31.
+  `pnpm check` passes. Responsive real-browser review at the requested sizes completed in M2-008.
 
 ## M2-007 - Frontend session recovery
 
@@ -66,18 +64,42 @@ M2
   reconnect/expired states.
 - Added integration coverage for recovered host authority and preservation of
   player identity, avatar and membership.
-- Real-browser responsive verification remains pending.
+- Real-browser session recovery was verified through Playwright E2E in M2-008.
+
+## M2-008 - E2E testing and UI refinement
+
+- Added Playwright as a root development dependency, pinned through
+  `pnpm-lock.yaml`, plus the root `pnpm test:e2e` command and a dedicated
+  Chromium configuration. A global setup and teardown starts the real server
+  and Vite processes on ports 4310 and 4173 and closes them after each run.
+- Added real browser coverage for host creation, QR destination admission,
+  multi-player lobby state, avatar synchronization, player and host reload,
+  temporary network interruption and recovery, voluntary departure, room
+  closure notification, invalid codes and expired-session rejection. Player
+  contexts are isolated, retry count is zero, and there are no mocked services.
+- Added responsive overflow, sixteen-slot, touch target and reduced-motion
+  assertions. Captured and visually reviewed empty, partial and full host
+  lobbies plus portrait and landscape avatar editor screens. Lobby avatars,
+  nicknames and connection labels are larger and aligned within their slots.
+- On 2026-12-31, two consecutive local runs passed on Node.js 26.15.1,
+  pnpm 12.31.0 and Chromium (3 tests per run). The requested host and player
+  viewports were exercised. `pnpm check`, the frozen lockfile install and
+  `git diff --check` passed. A separate `pnpm build` also passed.
+- GitHub Actions now has a separate frozen-install Chromium job. Linux CI has
+  not run yet. Browser offline emulation verifies application recovery but
+  does not establish physical mobile Wi-Fi compatibility or QR scanning from
+  a separate device.
 
 ## Next task
 
-Complete real-browser review for M2-004, M2-005, M2-006 and M2-007 when the browser access host is available.
+Review the GitHub Actions Linux E2E job and repeat QR and network recovery
+checks with physical mobile devices when available.
 
-## Blockers
+## Manual verification pending
 
-- The browser verification host was unavailable during M2-004 review. The
-  lobby layouts and interactive QR rendering still need visual verification
-  at the required resolutions. The M2-005 join layout also needs responsive
-  verification at its required mobile resolutions.
+- Confirm the new workflow passes on GitHub Actions Linux.
+- Scan the lobby QR and repeat a temporary Wi-Fi interruption on a physical
+  mobile browser. These checks are outside browser-emulated E2E coverage.
 
 ## Known limitations
 
@@ -102,21 +124,17 @@ Complete real-browser review for M2-004, M2-005, M2-006 and M2-007 when the brow
 
 ## Last verification
 
-For M2-007, `pnpm check` passed on Node.js 26.15.1 and pnpm 12.31.0 after
-adding host/player recovery. This included lint, format, typecheck, server and
-web tests (33 web tests), and all workspace builds. Colyseus reconnection
-rejection logs are expected in expiration coverage; Vite reported its existing
-WebSocket port 24678 warning during tests. Browser access was unavailable, so
-responsive visual review for host 1280x720 and 1920x1080 and controller 360x800
-and 800x360 remains pending.
+On 2026-12-31, the M2-008 checks passed on Windows with Node.js 26.15.1,
+pnpm 12.31.0 and Playwright Chromium. `pnpm.cmd install --frozen-lockfile`,
+two consecutive `pnpm.cmd test:e2e` runs (three tests each), `pnpm.cmd check`,
+`pnpm.cmd build` and `git diff --check` all passed. The Playwright captures were
+visually inspected for the empty, partial and full host lobby and portrait and
+landscape avatar editor. Automated responsive checks covered 1280x720,
+1920x1080, 360x800 and 800x360; host and mobile pages had no horizontal
+overflow, and avatar/editor controls met the 48-pixel target check.
 
-Physical-device Wi-Fi follow-up found the installed SDK's default
-`reconnection.minUptime` of five seconds could terminate recovery after an
-early drop. Host and player now set it to zero and keep a finite eight-attempt
-retry budget. `onDrop` and transport `onError` preserve the UI and credentials;
-successful `onReconnect` restores connected UI, while terminal leave, room
-closure and explicit departure retain distinct cleanup behavior. Regression
-tests cover temporary drops, recovery, bounded failure and token cleanup.
-Physical-device Wi-Fi validation remains to be repeated.
-
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes after M2-006. It ran Biome lint and format checks, typecheck, 27 server tests, all web tests and builds for all workspace packages. Expected Colyseus reconnection rejection diagnostics appeared during passing server tests. The M2-002 responsive review covered 1280x720, 1920x1080, 360x800 and 800x360. Real-browser review for M2-004, M2-005 and M2-006 remains pending because the Computer Use browser access host was unavailable on 2026-12-31.
+The E2E expiry case emits Colyseus' expected expired-token diagnostics. Existing
+unit tests also report their expected Colyseus reconnection diagnostics and the
+Vite test WebSocket port warning. The production build prints the existing
+React Router `use client` directive warning. GitHub Actions Linux has not run;
+physical mobile QR scanning and Wi-Fi interruption remain manual checks.
