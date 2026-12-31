@@ -51,10 +51,17 @@ M2
   frontend integration coverage, and admission/development documentation.
   Responsive browser review at 360x800 and 800x360 remains pending.
 
+- M2-006 - Added renderer-independent avatar contracts and server validation,
+  authorized player-scoped avatar updates, synchronized public avatar state,
+  reconnect-preserved domain configuration, a local CSS avatar renderer, mobile
+  preview/customization and host lobby rendering. Added domain and real-client
+  synchronization tests and documented contracts and rendering conventions.
+  `pnpm check` passes. Responsive real-browser review remains pending because
+  the Computer Use browser access host was unavailable on 2026-12-31.
+
 ## Next task
 
-M2-004 - Real-browser review at 1280x720 and 1920x1080, with empty, partial
-and full lobby states; M2-005 - Real-browser review at 360x800 and 800x360.
+Complete real-browser review for M2-004, M2-005 and M2-006 when the browser access host is available.
 
 ## Blockers
 
@@ -86,13 +93,4 @@ and full lobby states; M2-005 - Real-browser review at 360x800 and 800x360.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes. It ran Biome lint
-and format checks, typecheck, 25 server tests, 26 web tests and builds for all
-workspace packages. Expected Colyseus reconnection rejection diagnostics
-appeared during passing server tests. The M2-002 responsive review covered
-1280x720, 1920x1080, 360x800 and 800x360; direct navigation and refresh worked
-on supported Vite routes, and menu navigation did not reload the document.
-Browser review for M2-004 and M2-005 remains pending because the Computer Use
-browser host was unavailable on 2026-12-31. The server suite passes without
-Node `MaxListenersExceededWarning` after disabling process signal handlers on
-its ephemeral test servers.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes after M2-006. It ran Biome lint and format checks, typecheck, 27 server tests, all web tests and builds for all workspace packages. Expected Colyseus reconnection rejection diagnostics appeared during passing server tests. The M2-002 responsive review covered 1280x720, 1920x1080, 360x800 and 800x360. Real-browser review for M2-004, M2-005 and M2-006 remains pending because the Computer Use browser access host was unavailable on 2026-12-31.

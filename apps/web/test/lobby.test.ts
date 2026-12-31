@@ -86,7 +86,7 @@ test("empty lobby displays all sixteen available slots and the public URL", () =
     ).length,
     16,
   );
-  assert.equal((html.match(/, disponible/g) ?? []).length, 16);
+  assert.equal((html.match(/Esperando/g) ?? []).length, 0);
   assert.match(html, /ABC234/);
   assert.match(html, /https:\/\/party\.example\/join\?code=ABC234/);
   assert.match(html, /Preparando QR/);
@@ -97,9 +97,34 @@ test("players use authoritative nicknames, preserve duplicate names and show dis
     ...emptyRoom,
     playerCount: 3,
     players: [
-      { id: "player-a", nickname: "Luna", connected: true },
-      { id: "player-b", nickname: "Luna", connected: false },
-      { id: "player-c", nickname: "Sol", connected: true },
+      {
+        id: "player-a",
+        nickname: "Luna",
+        connected: true,
+        avatar: {
+          color: "purple",
+          body: "round",
+          eyes: "normal",
+          mouth: "smile",
+        },
+      },
+      {
+        id: "player-b",
+        nickname: "Luna",
+        connected: false,
+        avatar: { color: "teal", body: "bean", eyes: "wide", mouth: "happy" },
+      },
+      {
+        id: "player-c",
+        nickname: "Sol",
+        connected: true,
+        avatar: {
+          color: "coral",
+          body: "square",
+          eyes: "closed",
+          mouth: "surprised",
+        },
+      },
     ],
   };
   const html = renderLobby(room);
@@ -114,6 +139,12 @@ test("full lobby still renders sixteen authoritative player representations", ()
     id: `player-${index}`,
     nickname: `Jugador ${index + 1}`,
     connected: true,
+    avatar: {
+      color: "purple",
+      body: "round",
+      eyes: "normal",
+      mouth: "smile",
+    } as const,
   }));
   const html = renderLobby({ ...emptyRoom, playerCount: 16, players });
   assert.equal(

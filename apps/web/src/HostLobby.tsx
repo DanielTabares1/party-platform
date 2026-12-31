@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import type { PublicPartyRoomState } from "@party/contracts";
 import { Button, ConnectionStatus } from "./ui";
 import { createJoinUrl } from "./lobby";
+import { Avatar } from "./Avatar";
 
 export function Lobby({
   room,
@@ -140,9 +141,6 @@ export function Lobby({
         <section className="lobby-players" aria-label="Jugadores de la sala">
           <div className="lobby-players-heading">
             <h2>Jugadores</h2>
-            <span className="lobby-player-total">
-              {room.playerCount}/{room.maxPlayers}
-            </span>
           </div>
           <div className="player-grid">
             {Array.from({ length: 16 }, (_, index) => {
@@ -163,26 +161,31 @@ export function Lobby({
                         : `Lugar ${index + 1}, disponible`
                   }
                 >
-                  <span className="player-slot-number">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="player-avatar" aria-hidden="true">
-                    {player
-                      ? player.nickname.trim().charAt(0).toLocaleUpperCase() ||
-                        "?"
-                      : "＋"}
-                  </span>
+                  {player ? (
+                    <Avatar
+                      config={player.avatar}
+                      label={`${player.nickname}, personaje`}
+                      className="player-avatar"
+                    />
+                  ) : (
+                    <span
+                      className="player-avatar player-avatar-empty"
+                      aria-hidden="true"
+                    >
+                      +
+                    </span>
+                  )}
                   <span className="player-name">
                     {player?.nickname ?? departing?.nickname ?? "Disponible"}
                   </span>
                   <span className="player-state">
                     {player
                       ? player.connected
-                        ? "● Conectado"
-                        : "◌ Desconectado"
+                        ? "Conectado"
+                        : "Desconectado"
                       : departing
                         ? "Saliendo"
-                        : "Esperando"}
+                        : ""}
                   </span>
                 </div>
               );

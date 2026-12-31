@@ -9,6 +9,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createHostRoom, type HostRoomStatus } from "./host-room";
 import { Lobby } from "./HostLobby";
 import { Button, ConnectionStatus, Panel, TextInput } from "./ui";
+import { Avatar, AvatarEditor } from "./Avatar";
+import type { AvatarConfig } from "@party/contracts";
 import {
   createPlayerRoom,
   normalizeJoinInput,
@@ -309,6 +311,8 @@ function JoinPage() {
   const [errors, setErrors] = useState<{ code?: string; nickname?: string }>(
     {},
   );
+  const [customizing, setCustomizing] = useState(false);
+  const [avatarError, setAvatarError] = useState<string>();
   const activeRef = useRef(false);
   const sessionRef = useRef<ReturnType<typeof createPlayerRoom> | undefined>(
     undefined,
@@ -398,12 +402,37 @@ function JoinPage() {
         <p className="eyebrow">MODO CONTROL MÓVIL</p>
         {connected ? (
           <Panel className="join-panel join-waiting">
+            <Avatar
+              config={connected.player.avatar}
+              label="Tu personaje confirmado"
+              className="waiting-avatar"
+            />
             <h1 id="entry-title">¡Ya estás en la fiesta!</h1>
             <p className="join-player-name">{connected.player.nickname}</p>
             <ConnectionStatus state="connected" label="Sala" />
             <p className="entry-status" role="status">
               Esperando a que empiece el juego…
             </p>
+            <button
+              type="button"
+              className="avatar-customize-toggle"
+              aria-expanded={customizing}
+              onClick={() => setCustomizing((open) => !open)}
+            >
+              {customizing
+                ? "Ocultar personalización"
+                : "Personalizar personaje"}
+            </button>
+            {customizing && (
+              <AvatarEditor
+                initial={connected.player.avatar}
+                error={connected.avatarError ?? avatarError}
+                onApply={(avatar: AvatarConfig) => {
+                  setAvatarError(undefined);
+                  sessionRef.current?.updateAvatar(avatar);
+                }}
+              />
+            )}
             <Button type="button" className="join-submit" onClick={leave}>
               Salir de la sala
             </Button>

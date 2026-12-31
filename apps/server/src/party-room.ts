@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
+  AvatarConfig,
   HostId,
   PartyRoomState,
   Player,
@@ -8,8 +9,40 @@ import type {
   RoomStatus,
 } from "@party/contracts";
 
+const AVATAR_COLORS = [
+  "purple",
+  "yellow",
+  "teal",
+  "coral",
+  "blue",
+  "green",
+  "orange",
+  "lavender",
+] as const;
+const AVATAR_BODIES = ["round", "square", "bean"] as const;
+const AVATAR_EYES = ["normal", "wide", "closed"] as const;
+const AVATAR_MOUTHS = ["happy", "smile", "surprised"] as const;
+
 const MAX_PLAYERS = 16;
 const MAX_NICKNAME_LENGTH = 20;
+export const DEFAULT_AVATAR: AvatarConfig = Object.freeze({
+  color: "purple",
+  body: "round",
+  eyes: "normal",
+  mouth: "smile",
+});
+
+export function isAvatarConfig(value: unknown): value is AvatarConfig {
+  if (typeof value !== "object" || value === null) return false;
+  const avatar = value as Record<string, unknown>;
+  return (
+    Object.keys(avatar).length === 4 &&
+    AVATAR_COLORS.includes(avatar.color as (typeof AVATAR_COLORS)[number]) &&
+    AVATAR_BODIES.includes(avatar.body as (typeof AVATAR_BODIES)[number]) &&
+    AVATAR_EYES.includes(avatar.eyes as (typeof AVATAR_EYES)[number]) &&
+    AVATAR_MOUTHS.includes(avatar.mouth as (typeof AVATAR_MOUTHS)[number])
+  );
+}
 
 export function normalizeNickname(nickname: string): string | undefined {
   const trimmed = nickname.trim();
@@ -24,6 +57,7 @@ type RoomErrorCode =
   | "INVALID_PLAYER_ID"
   | "DUPLICATE_PLAYER_ID"
   | "INVALID_NICKNAME"
+  | "INVALID_AVATAR"
   | "PLAYER_NOT_FOUND";
 
 export class RoomError extends Error {
@@ -63,7 +97,22 @@ export class PartyRoom {
     }
     this.#players.set(
       id,
-      Object.freeze({ id, nickname: trimmed, connected: true }),
+      Object.freeze({
+        id,
+        nickname: trimmed,
+        connected: true,
+        avatar: DEFAULT_AVATAR,
+      }),
+    );
+  }
+
+  setPlayerAvatar(id: PlayerId, avatar: unknown): void {
+    const player = this.#players.get(id);
+    if (!player) throw new RoomError("PLAYER_NOT_FOUND");
+    if (!isAvatarConfig(avatar)) throw new RoomError("INVALID_AVATAR");
+    this.#players.set(
+      id,
+      Object.freeze({ ...player, avatar: Object.freeze({ ...avatar }) }),
     );
   }
 

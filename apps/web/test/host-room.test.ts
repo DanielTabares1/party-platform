@@ -55,7 +55,19 @@ test("creates an authorized host room, follows public state and closes by host c
   const joined = {
     ...initial,
     playerCount: 1,
-    players: [{ id: "p1", nickname: "Ada", connected: true }],
+    players: [
+      {
+        id: "p1",
+        nickname: "Ada",
+        connected: true,
+        avatar: {
+          color: "purple",
+          body: "round",
+          eyes: "normal",
+          mouth: "smile",
+        } as const,
+      },
+    ],
   };
   stateChanges.emit(joined);
   assert.deepEqual(updates.at(-1), { kind: "connected", room: joined });

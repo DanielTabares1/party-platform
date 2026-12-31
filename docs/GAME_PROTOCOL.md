@@ -52,3 +52,20 @@ state and is never included in synchronized room state or server logs. A
 successful recovery keeps the original player ID or host authority. Player
 expiration releases its slot; host expiration closes the room and releases its
 code. New player admissions are rejected while the host is disconnected.
+
+## Avatar customization (M2-006)
+
+Each public player includes `avatar: { color, body, eyes, mouth }`. Supported
+colors are `purple`, `yellow`, `teal`, `coral`, `blue`, `green`, `orange` and
+`lavender`; bodies are `round`, `square` and `bean`; eyes are `normal`, `wide`
+and `closed`; mouths are `happy`, `smile` and `surprised`. New players receive
+`{ color: "purple", body: "round", eyes: "normal", mouth: "smile" }`.
+
+An admitted player may send `player:avatar:update` with an `AvatarConfig`
+object while the room is in `LOBBY`. The server resolves ownership from the
+authorized sender session, validates each identifier and replies privately
+with `player:avatar:result` (`{ ok: true }` or
+`{ ok: false, error: "INVALID_AVATAR" }`). Invalid values leave the current
+configuration intact. Accepted configurations synchronize through public
+player state and remain on the same membership during temporary recovery.
+Host sessions and unadmitted clients cannot update a player.

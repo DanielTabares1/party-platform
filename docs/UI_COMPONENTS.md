@@ -76,3 +76,14 @@ nickname, room connection and waiting message, with a working leave action.
 Responsive browser verification of the admission form at 360x800 and 800x360
 is pending. Automated rendering, frontend admission integration, and the
 workspace checks are recorded in `docs/STATE.md`.
+
+`Avatar` and `AvatarEditor` in `apps/web/src/Avatar.tsx` render the shared
+renderer-independent `AvatarConfig` with locally authored CSS shapes. The
+editor exposes only supported options, previews the draft, and submits it
+explicitly. Public contracts contain option identifiers only, never arbitrary
+colors or image data.
+
+M2-006 browser review status: the Computer Use browser access host was
+unavailable on 2026-12-31, so no real-browser claim is made for the avatar
+customization or lobby at 1280x720, 1920x1080, 360x800 or 800x360. Automated
+server and frontend tests and the workspace production build pass.

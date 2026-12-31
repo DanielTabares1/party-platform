@@ -1,8 +1,17 @@
 import { Client, type Room } from "@colyseus/sdk";
-import type { Player, PublicPartyRoomState } from "@party/contracts";
+import type {
+  AvatarConfig,
+  Player,
+  PublicPartyRoomState,
+} from "@party/contracts";
 
 export type PlayerRoomStatus =
-  | { kind: "connected"; room: PublicPartyRoomState; player: Player }
+  | {
+      kind: "connected";
+      room: PublicPartyRoomState;
+      player: Player;
+      avatarError?: string;
+    }
   | { kind: "closed" }
   | { kind: "disconnected" }
   | { kind: "error"; message: string };
@@ -64,6 +73,7 @@ export function createPlayerRoom(
   let disposed = false;
   let removeIdentityListener: (() => void) | undefined;
   let connectedRoom: Room<"party", PublicPartyRoomState> | undefined;
+  let removeAvatarResultListener: (() => void) | undefined;
   let resolveReady: (() => void) | undefined;
   let rejectReady: ((error: unknown) => void) | undefined;
   const ready = new Promise<void>((resolve, reject) => {
@@ -107,6 +117,24 @@ export function createPlayerRoom(
           return;
         identity = value;
         publish();
+      },
+    );
+    removeAvatarResultListener = connected.onMessage<{ ok?: boolean }>(
+      "player:avatar:result",
+      (result) => {
+        if (!active || !identity) return;
+        const player = connected.state.players.find(
+          ({ id }) => id === identity?.id,
+        );
+        if (player)
+          update({
+            kind: "connected",
+            room: connected.state,
+            player,
+            avatarError: result.ok
+              ? undefined
+              : "No se aceptó esa configuración. Conservamos tu personaje anterior.",
+          });
       },
     );
     connected.send("player:identify");
@@ -166,6 +194,9 @@ export function createPlayerRoom(
 
   return {
     ready,
+    updateAvatar(avatar: AvatarConfig) {
+      room?.send("player:avatar:update", avatar);
+    },
     leave() {
       dispose();
     },
@@ -178,6 +209,7 @@ export function createPlayerRoom(
     active = false;
     abort?.abort();
     removeIdentityListener?.();
+    removeAvatarResultListener?.();
     if (room) {
       room.onStateChange.remove(onState);
       room.onError.remove(onError);
