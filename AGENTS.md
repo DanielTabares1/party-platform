@@ -54,6 +54,9 @@ Do not read every document by default.
 - Never bypass permission issues by recreating or relocating source directories.
 - Never store source backups in build or cache directories.
 - Preserve existing file line endings unless normalization is explicitly requested.
+- Maintain compatibility with Windows and Linux.
+- Avoid platform-specific shell commands in package scripts.
+- Never require administrator privileges for routine development.
 
 ## Context efficiency
 
