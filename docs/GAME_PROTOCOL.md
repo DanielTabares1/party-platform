@@ -78,3 +78,32 @@ with `player:avatar:result` (`{ ok: true }` or
 configuration intact. Accepted configurations synchronize through public
 player state and remain on the same membership during temporary recovery.
 Host sessions and unadmitted clients cannot update a player.
+
+## Controller input (M3-001)
+
+An admitted controller sends `controller:input` with the complete snapshot
+`{ sequence, state }`. The sequence is a non-negative safe integer that
+increases monotonically within the current input session. It is session-local;
+future server integration must define how a new input session starts after a
+reset or reconnection. The payload contains no player or room identity, scores,
+positions, credentials or client timestamp. The server derives player identity
+from the authenticated room connection.
+
+`state.buttons` has the fixed `a`, `b`, `x` and `y` identifiers, each set to
+`pressed` or `released`. All button values are present in each snapshot, so
+multiple buttons can be pressed at once. `state.dpad` has integer `x` and `y`
+axes in `-1`, `0` or `1`. Negative X is left, positive X is right, negative Y
+is up and positive Y is down; both axes may be nonzero for diagonal input.
+`state.joystick` has finite numeric `x` and `y` values whose vector magnitude
+is at most 1. Its neutral position is `(0, 0)` and it uses the same axis
+directions as the dpad. Digital and analog controls are independent inputs.
+
+A neutral snapshot releases every button and sets both axes of both controls
+to zero. Clients send a complete snapshot when controls change and must send
+neutral state when no controls are active. The host renders synchronized game
+state; it does not treat controller input as authoritative game state. The
+server validates untrusted input and applies player intentions to its
+authoritative simulation. If a controller disconnects, future server handling
+must clear its active input to neutral. Rate limiting, input expiry, duplicate
+and stale sequence rejection, reset on disconnection, dynamic layouts and
+explicit short press/release transition handling remain future requirements.
