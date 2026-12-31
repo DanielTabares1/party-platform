@@ -29,6 +29,14 @@
 - Server-authoritative simulation.
 - Same game logic for cloud and LAN.
 
+## Room domain
+
+`PartyRoom` in `apps/server/src/party-room.ts` owns membership and the
+one-way transition from `LOBBY` to `CLOSED` independently of Colyseus.
+Each room generates its own room and host IDs. The host is separate from
+the 16 player slots. Callers supply stable player IDs independent of network
+sessions. Only public snapshot types are shared through `@party/contracts`.
+
 ## Persistence
 
 No database required for MVP.

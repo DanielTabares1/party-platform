@@ -2,7 +2,7 @@
 
 ## Active milestone
 
-M0 - Project Foundation
+M1
 
 ## Completed
 
@@ -14,10 +14,12 @@ M0 - Project Foundation
   and a development-only [rendering demo](RENDERING.md).
 - M0-004 - Added [continuous integration](../.github/workflows/ci.yml)
   for pull requests and pushes to `main`, and defined LF line endings.
+- M1-001 - Implemented the room and player domain, public snapshots,
+  membership rules and terminal room closure with six unit tests.
 
 ## Next task
 
-No further M0 task is specified yet.
+No further M1 task is specified yet.
 
 ## Blockers
 
@@ -35,7 +37,6 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm install --frozen-lockfile`,
-`pnpm check` (eight tests) and `pnpm build` passed locally. The installed
-Colyseus declarations matched the patch. The workflow YAML was checked
-locally. Execution on GitHub Actions is still unverified.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` (14 tests) and
+`pnpm build` passed locally. Server integration tests require permission
+to listen on 127.0.0.1. Execution on GitHub Actions is still unverified.
