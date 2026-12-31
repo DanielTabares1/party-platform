@@ -28,6 +28,9 @@ test("host creation exposes isolated public state and rejects direct admission",
   assert.equal(firstState.playerCount, 0);
   assert.equal(firstState.maxPlayers, 16);
   assert.ok(firstState.id);
+  assert.match(firstState.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  assert.match(secondState.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  assert.notEqual(firstState.code, secondState.code);
   assert.notEqual(firstState.id, secondState.id);
   assert.equal("hostId" in firstState, false);
 
@@ -43,7 +46,6 @@ test("the host can close its own room and the closed room cannot be reused", {
   const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
   const state = await nextState(host);
   assert.equal(state.status, "LOBBY");
-
   host.send("host:close");
   await new Promise<void>((resolve) => host.onLeave.once(() => resolve()));
   await assert.rejects(new Client(endpoint).joinById(host.roomId));
@@ -54,6 +56,7 @@ test("the host can close its own room and the closed room cannot be reused", {
   const nextRoomState = await nextState(nextHost);
   assert.equal(nextRoomState.status, "LOBBY");
   assert.notEqual(nextRoomState.id, state.id);
+  assert.notEqual(nextRoomState.code, state.code);
   await nextHost.leave();
 });
 

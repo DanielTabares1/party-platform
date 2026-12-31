@@ -18,6 +18,9 @@ M1
   membership rules and terminal room closure with six unit tests.
 - M1-002 - Integrated authoritative Colyseus party room creation, host-only
   closure, public synchronized state, lifecycle cleanup and multiplayer tests.
+- M1-003 - Added cryptographically generated room codes, server-local room
+  resolution, synchronized code state, lifecycle cleanup and unit and
+  multiplayer integration coverage.
 
 ## Next task
 
@@ -39,6 +42,6 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` and `pnpm build` pass.
-The suite includes 12 server tests, including room creation, isolation,
-admission rejection, host closure and host-disconnection cleanup.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes after M1-003. The
+suite includes 16 server tests, including room code generation, normalization,
+collision handling, synchronization and party room lifecycle.

@@ -19,6 +19,9 @@ Stop both processes with Ctrl+C.
 The server imports the shared `HealthResponse` type from
 `@party/contracts` in `packages/contracts`. This package exports types only.
 
+On Windows, use pnpm.cmd if the PowerShell execution
+policy prevents pnpm.ps1 from running.
+
 ## Multiplayer smoke test
 
 Run `pnpm dev` and open the web app in two tabs. Click the increment button

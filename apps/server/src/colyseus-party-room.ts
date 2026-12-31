@@ -1,6 +1,7 @@
 import { Room, type Client } from "@colyseus/core";
 import type { PartyRoomState } from "@party/contracts";
 import { PartyRoom } from "./party-room.ts";
+import type { RoomCodeRegistry } from "./room-codes.ts";
 import {
   PartyRoomNetworkState,
   type PartyRoomNetworkStateInstance,
@@ -11,22 +12,40 @@ const HOST_CLOSE_MESSAGE = "host:close";
 export class ColyseusPartyRoom extends Room<{
   state: PartyRoomNetworkStateInstance;
 }> {
+  readonly #roomCodes: RoomCodeRegistry | undefined;
   state = new PartyRoomNetworkState();
   #domain: PartyRoom | undefined;
   #hostSessionId: string | undefined;
   #closed = false;
 
-  async onCreate() {
-    this.#domain = new PartyRoom();
-    this.state.id = this.#domain.snapshot().id;
-    this.maxClients = 1;
-    await this.setPrivate(true);
-    await this.setMetadata({ status: "LOBBY", playerCount: 0, maxPlayers: 16 });
+  constructor(roomCodes?: RoomCodeRegistry) {
+    super();
+    this.#roomCodes = roomCodes;
+  }
 
-    this.onMessage(HOST_CLOSE_MESSAGE, (client) => {
-      if (client.sessionId !== this.#hostSessionId || this.#closed) return;
-      void this.closeRoom();
-    });
+  async onCreate() {
+    try {
+      this.#domain = new PartyRoom();
+      const roomId = this.#domain.snapshot().id;
+      const code = this.#roomCodes?.register(this.roomId);
+      this.state.id = roomId;
+      this.state.code = code ?? "";
+      this.maxClients = 1;
+      await this.setPrivate(true);
+      await this.setMetadata({
+        status: "LOBBY",
+        playerCount: 0,
+        maxPlayers: 16,
+      });
+
+      this.onMessage(HOST_CLOSE_MESSAGE, (client) => {
+        if (client.sessionId !== this.#hostSessionId || this.#closed) return;
+        void this.closeRoom();
+      });
+    } catch (error) {
+      this.#roomCodes?.release(this.roomId);
+      throw error;
+    }
   }
 
   onAuth(client: Client) {
@@ -46,6 +65,7 @@ export class ColyseusPartyRoom extends Room<{
   }
 
   onDispose() {
+    this.#roomCodes?.release(this.roomId);
     this.#domain?.close();
     this.#closed = true;
   }

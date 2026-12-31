@@ -10,7 +10,15 @@ authorized as its host. The room is private and accepts no subsequent
 connections; player admission is not available in this milestone.
 
 The synchronized `PublicPartyRoomState` contains only `id`, `status`,
-`playerCount` and `maxPlayers`. Initial values are `LOBBY`, `0` and `16`.
+`code`, `playerCount` and `maxPlayers`. Initial values are `LOBBY`, a generated
+six-character room code, `0` and `16`. Codes use
+`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, are generated with Node.js cryptographic
+randomness, and are unique among active party rooms. The server-local in-memory
+registry can resolve a trimmed, case-insensitive code to its Colyseus room ID;
+malformed codes are rejected and unknown valid codes return no room. It does
+not expose a public lookup or enumeration endpoint. Reservations are released
+when room creation fails or the room closes or disposes, so codes can be reused
+afterward. A code does not grant host privileges.
 Host identity and any connection credentials are kept server-side and are not
 included in state or logs. Matchmaking metadata mirrors the public status,
 player count and capacity.
