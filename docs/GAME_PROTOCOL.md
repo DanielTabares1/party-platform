@@ -53,6 +53,15 @@ successful recovery keeps the original player ID or host authority. Player
 expiration releases its slot; host expiration closes the room and releases its
 code. New player admissions are rejected while the host is disconnected.
 
+The browser keeps the current Colyseus reconnection token and minimum role
+context in `sessionStorage`, scoped to normalized server endpoint and host or
+player role. Tokens never appear in URLs, public room state, rendered text or
+logs. Reload recovery calls `Client.reconnect` with the stored token; it never
+rejoins by room code or creates a replacement session. The server remains
+authoritative about token validity and grace-period expiration. Failed reload
+recovery clears the stale record. Browser storage is best effort, so blocked
+storage disables reload recovery without breaking admission or departure.
+
 ## Avatar customization (M2-006)
 
 Each public player includes `avatar: { color, body, eyes, mouth }`. Supported

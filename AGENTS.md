@@ -59,6 +59,13 @@ Do not read every document by default.
 - Never require administrator privileges for routine development.
 - When waiting for asynchronous state changes, check
   the current state before subscribing to future events.
+  - Resolve dependencies from their owning workspace package
+  using pnpm exec. Missing root-level node_modules entries
+  do not imply missing dependencies.
+- Verify resolved package paths before declaring
+  dependency-related blockers.
+- Report exact commands and errors when dependency
+  resolution or filesystem access fails.
 
 ## Context efficiency
 

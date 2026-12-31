@@ -59,9 +59,18 @@ M2
   `pnpm check` passes. Responsive real-browser review remains pending because
   the Computer Use browser access host was unavailable on 2026-12-31.
 
+## M2-007 - Frontend session recovery
+
+- Added server/role-scoped `sessionStorage` recovery tokens, bounded SDK
+  reconnection, host and player reload recovery, terminal cleanup and visible
+  reconnect/expired states.
+- Added integration coverage for recovered host authority and preservation of
+  player identity, avatar and membership.
+- Real-browser responsive verification remains pending.
+
 ## Next task
 
-Complete real-browser review for M2-004, M2-005 and M2-006 when the browser access host is available.
+Complete real-browser review for M2-004, M2-005, M2-006 and M2-007 when the browser access host is available.
 
 ## Blockers
 
@@ -92,5 +101,22 @@ Complete real-browser review for M2-004, M2-005 and M2-006 when the browser acce
   changes only declarations. Retest without it when upgrading the SDK.
 
 ## Last verification
+
+For M2-007, `pnpm check` passed on Node.js 26.15.1 and pnpm 12.31.0 after
+adding host/player recovery. This included lint, format, typecheck, server and
+web tests (33 web tests), and all workspace builds. Colyseus reconnection
+rejection logs are expected in expiration coverage; Vite reported its existing
+WebSocket port 24678 warning during tests. Browser access was unavailable, so
+responsive visual review for host 1280x720 and 1920x1080 and controller 360x800
+and 800x360 remains pending.
+
+Physical-device Wi-Fi follow-up found the installed SDK's default
+`reconnection.minUptime` of five seconds could terminate recovery after an
+early drop. Host and player now set it to zero and keep a finite eight-attempt
+retry budget. `onDrop` and transport `onError` preserve the UI and credentials;
+successful `onReconnect` restores connected UI, while terminal leave, room
+closure and explicit departure retain distinct cleanup behavior. Regression
+tests cover temporary drops, recovery, bounded failure and token cleanup.
+Physical-device Wi-Fi validation remains to be repeated.
 
 On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes after M2-006. It ran Biome lint and format checks, typecheck, 27 server tests, all web tests and builds for all workspace packages. Expected Colyseus reconnection rejection diagnostics appeared during passing server tests. The M2-002 responsive review covered 1280x720, 1920x1080, 360x800 and 800x360. Real-browser review for M2-004, M2-005 and M2-006 remains pending because the Computer Use browser access host was unavailable on 2026-12-31.

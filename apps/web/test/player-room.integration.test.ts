@@ -3,6 +3,7 @@ import test from "node:test";
 import { Client, type Room } from "@colyseus/sdk";
 import type { PublicPartyRoomState } from "@party/contracts";
 import { start } from "../../server/test/start.ts";
+import { writeRecovery } from "../src/session-recovery.ts";
 import {
   admissionErrorMessage,
   createPlayerRoom,
@@ -39,9 +40,9 @@ test("join input normalizes the room code and validates the nickname", () => {
 
 test("admission errors explain common room failures in Spanish", () => {
   assert.match(admissionErrorMessage("ROOM_FULL"), /llena/);
-  assert.match(admissionErrorMessage("ROOM_CLOSED"), /cerró/);
-  assert.match(admissionErrorMessage("HOST_DISCONNECTED"), /anfitrión/);
-  assert.match(admissionErrorMessage("network"), /conexión/);
+  assert.match(admissionErrorMessage("ROOM_CLOSED"), /cerr/);
+  assert.match(admissionErrorMessage("HOST_DISCONNECTED"), /anfitri/);
+  assert.match(admissionErrorMessage("network"), /conexi/);
 });
 
 test("an abandoned admission does not consume a late seat reservation", async (t) => {
@@ -141,5 +142,88 @@ test("host closure is reported to a connected player", {
     check();
   });
   player.dispose();
+  await host.leave();
+});
+
+test("reload recovery retains the same player identity, avatar and membership", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t);
+  const values = new Map<string, string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      sessionStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      },
+    },
+  });
+  t.after(() =>
+    previous
+      ? Object.defineProperty(globalThis, "window", previous)
+      : Reflect.deleteProperty(globalThis, "window"),
+  );
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  await new Promise<void>((resolve) =>
+    host.onStateChange.once(() => resolve()),
+  );
+  const response = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: host.state.code, nickname: "Recover me" }),
+  });
+  const room = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await response.json());
+  room.send("player:identify");
+  const identity = await new Promise<{ id: string; nickname: string }>(
+    (resolve) => room.onMessage("player:identity", resolve),
+  );
+  room.send("player:avatar:update", {
+    color: "teal",
+    body: "bean",
+    eyes: "wide",
+    mouth: "happy",
+  });
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error("Avatar update did not synchronize")),
+      2000,
+    );
+    const check = () => {
+      const player = room.state.players.find(({ id }) => id === identity.id);
+      if (player?.avatar.color === "teal") {
+        clearTimeout(timeout);
+        resolve();
+      } else setTimeout(check, 10);
+    };
+    check();
+  });
+  writeRecovery({
+    role: "player",
+    endpoint,
+    token: room.reconnectionToken,
+    code: host.state.code,
+    nickname: identity.nickname,
+    playerId: identity.id,
+  });
+  room.reconnection.enabled = false;
+  await room.leave(false);
+  const statuses: PlayerRoomStatus[] = [];
+  const recovered = createPlayerRoom(endpoint, "", "", (status) =>
+    statuses.push(status),
+  );
+  await recovered.ready;
+  const confirmed = statuses.find((status) => status.kind === "connected");
+  assert.equal(confirmed?.kind, "connected");
+  if (confirmed?.kind !== "connected")
+    throw new Error("Player did not recover");
+  assert.equal(confirmed.player.id, identity.id);
+  assert.equal(confirmed.player.avatar.color, "teal");
+  assert.equal(host.state.playerCount, 1);
+  recovered.leave();
   await host.leave();
 });

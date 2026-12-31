@@ -34,3 +34,18 @@ Report:
 - Verification results.
 - Unmet acceptance criteria.
 - Blockers and limitations.
+
+## Execution and completion
+
+- Investigation is a prerequisite, not a deliverable,
+  unless the task explicitly requests investigation only.
+- Once the required APIs and dependencies are verified,
+  proceed with implementation.
+- Break complex tasks into internal implementation steps.
+- Task complexity alone is not a blocker.
+- Complete all feasible acceptance criteria before stopping.
+- An unavailable browser must not prevent implementation
+  and automated verification of unrelated criteria.
+- Report unresolved criteria honestly.
+- Stop only when a genuine blocker requires user intervention
+  or the requested task has been completed.

@@ -5,7 +5,14 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createHostRoom, type HostRoomStatus } from "./host-room";
 import { Lobby } from "./HostLobby";
 import { Button, ConnectionStatus, Panel, TextInput } from "./ui";
@@ -17,6 +24,7 @@ import {
   type PlayerRoomStatus,
 } from "./player-room";
 import "./styles.css";
+import { hasRecovery, readRecovery } from "./session-recovery";
 
 const SmokeTest = import.meta.env.DEV
   ? lazy(() => import("./SmokeTest"))
@@ -170,17 +178,9 @@ function HostPage() {
     undefined,
   );
   const mountedRef = useRef(false);
+  const cleanupTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      sessionRef.current?.dispose();
-      sessionRef.current = undefined;
-    };
-  }, []);
-
-  const createRoom = () => {
+  const createRoom = useCallback(() => {
     if (creatingRef.current || sessionRef.current) return;
     creatingRef.current = true;
     setCreating(true);
@@ -208,7 +208,22 @@ function HostPage() {
         creatingRef.current = false;
         if (mountedRef.current) setCreating(false);
       });
-  };
+  }, []);
+
+  useEffect(() => {
+    if (cleanupTimer.current !== undefined)
+      window.clearTimeout(cleanupTimer.current);
+    mountedRef.current = true;
+    const endpoint = import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000";
+    if (hasRecovery("host", endpoint)) queueMicrotask(createRoom);
+    return () => {
+      cleanupTimer.current = window.setTimeout(() => {
+        mountedRef.current = false;
+        sessionRef.current?.dispose();
+        sessionRef.current = undefined;
+      }, 0);
+    };
+  }, [createRoom]);
 
   const closeRoom = () => {
     if (!sessionRef.current || closing) return;
@@ -235,11 +250,13 @@ function HostPage() {
   const message =
     status?.kind === "error"
       ? status.message
-      : status?.kind === "disconnected"
+      : status?.kind === "disconnected" || status?.kind === "reconnecting"
         ? "Se perdió la conexión con la sala. La sala podría seguir activa durante la recuperación del servidor."
-        : status?.kind === "closed"
-          ? "La sala se cerró correctamente."
-          : undefined;
+        : status?.kind === "expired"
+          ? "La sesión de anfitrión expiró o la sala se cerró. Puedes volver al menú o crear otra sala."
+          : status?.kind === "closed"
+            ? "La sala se cerró correctamente."
+            : undefined;
 
   return (
     <main className="entry-screen entry-host">
@@ -278,20 +295,23 @@ function HostPage() {
               {message ??
                 "Crea una sala y comparte su código para que tus amigos se unan."}
             </p>
-            {status?.kind !== "disconnected" && (
-              <Button
-                type="button"
-                className="host-create-button"
-                disabled={creating}
-                onClick={createRoom}
-              >
-                {creating
-                  ? "Creando sala…"
-                  : status?.kind === "error"
-                    ? "Intentar de nuevo"
-                    : "Crear sala"}
-              </Button>
-            )}
+            {status?.kind !== "disconnected" &&
+              status?.kind !== "reconnecting" && (
+                <Button
+                  type="button"
+                  className="host-create-button"
+                  disabled={creating}
+                  onClick={createRoom}
+                >
+                  {creating
+                    ? "Creando sala…"
+                    : status?.kind === "error"
+                      ? "Intentar de nuevo"
+                      : status?.kind === "expired"
+                        ? "Crear otra sala"
+                        : "Crear sala"}
+                </Button>
+              )}
           </>
         )}
       </section>
@@ -302,10 +322,13 @@ function HostPage() {
 function JoinPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const recoveryEndpoint =
+    import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000";
+  const recoveryRecord = readRecovery("player", recoveryEndpoint);
   const [code, setCode] = useState(() =>
-    (searchParams.get("code") ?? "").toUpperCase(),
+    (recoveryRecord?.code ?? searchParams.get("code") ?? "").toUpperCase(),
   );
-  const [nickname, setNickname] = useState("");
+  const [nickname, setNickname] = useState(recoveryRecord?.nickname ?? "");
   const [status, setStatus] = useState<PlayerRoomStatus | undefined>();
   const [connecting, setConnecting] = useState(false);
   const [errors, setErrors] = useState<{ code?: string; nickname?: string }>(
@@ -318,58 +341,75 @@ function JoinPage() {
     undefined,
   );
   const mountedRef = useRef(false);
+  const cleanupTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
+    if (cleanupTimer.current !== undefined)
+      window.clearTimeout(cleanupTimer.current);
     mountedRef.current = true;
     return () => {
-      mountedRef.current = false;
-      activeRef.current = false;
-      sessionRef.current?.dispose();
-      sessionRef.current = undefined;
+      cleanupTimer.current = window.setTimeout(() => {
+        mountedRef.current = false;
+        activeRef.current = false;
+        sessionRef.current?.dispose();
+        sessionRef.current = undefined;
+      }, 0);
     };
   }, []);
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (activeRef.current || sessionRef.current) return;
-    const normalized = normalizeJoinInput(code, nickname);
-    setCode(normalized.code);
-    setNickname(normalized.nickname);
-    const nextErrors = {
-      code: normalized.codeError,
-      nickname: normalized.nicknameError,
-    };
-    setErrors(nextErrors);
-    if (nextErrors.code || nextErrors.nickname) return;
-    activeRef.current = true;
-    setConnecting(true);
-    setStatus(undefined);
-    const session = createPlayerRoom(
-      import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000",
-      normalized.code,
-      normalized.nickname,
-      (next) => {
-        if (!mountedRef.current) return;
-        setStatus(next);
-        if (
-          next.kind === "error" ||
-          next.kind === "disconnected" ||
-          next.kind === "closed"
-        ) {
-          session.dispose();
-          activeRef.current = false;
-          sessionRef.current = undefined;
-          setConnecting(false);
-        }
-      },
-    );
-    sessionRef.current = session;
-    void session.ready
-      .catch(() => undefined)
-      .finally(() => {
-        if (mountedRef.current) setConnecting(false);
-      });
-  };
+  const submit = useCallback(
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (activeRef.current || sessionRef.current) return;
+      const endpoint =
+        import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000";
+      const recovering = hasRecovery("player", endpoint);
+      const normalized = normalizeJoinInput(code, nickname);
+      setCode(normalized.code);
+      setNickname(normalized.nickname);
+      const nextErrors = {
+        code: normalized.codeError,
+        nickname: normalized.nicknameError,
+      };
+      setErrors(nextErrors);
+      if (!recovering && (nextErrors.code || nextErrors.nickname)) return;
+      activeRef.current = true;
+      setConnecting(true);
+      setStatus(undefined);
+      const session = createPlayerRoom(
+        endpoint,
+        recovering ? "" : normalized.code,
+        recovering ? "" : normalized.nickname,
+        (next) => {
+          if (!mountedRef.current) return;
+          setStatus(next);
+          if (
+            next.kind === "error" ||
+            next.kind === "expired" ||
+            next.kind === "closed"
+          ) {
+            session.dispose();
+            activeRef.current = false;
+            sessionRef.current = undefined;
+            setConnecting(false);
+          }
+        },
+      );
+      sessionRef.current = session;
+      void session.ready
+        .catch(() => undefined)
+        .finally(() => {
+          if (mountedRef.current) setConnecting(false);
+        });
+    },
+    [code, nickname],
+  );
+
+  useEffect(() => {
+    const endpoint = import.meta.env.VITE_SERVER_URL ?? "http://127.0.0.1:3000";
+    if (hasRecovery("player", endpoint))
+      submit({ preventDefault() {} } as React.FormEvent<HTMLFormElement>);
+  }, [submit]);
 
   const leave = () => {
     sessionRef.current?.leave();
@@ -379,7 +419,14 @@ function JoinPage() {
   };
 
   const connected = status?.kind === "connected" ? status : undefined;
-  const terminal = status?.kind === "closed" || status?.kind === "disconnected";
+  const recoveryAvatar =
+    status?.kind === "reconnecting"
+      ? (status.player?.avatar ?? recoveryRecord?.avatar)
+      : undefined;
+  const terminal =
+    status?.kind === "closed" ||
+    status?.kind === "disconnected" ||
+    status?.kind === "expired";
   return (
     <main className="entry-screen entry-join">
       <header className="menu-header">
@@ -437,6 +484,26 @@ function JoinPage() {
               Salir de la sala
             </Button>
           </Panel>
+        ) : status?.kind === "reconnecting" ? (
+          <Panel className="join-panel join-waiting">
+            {recoveryAvatar && (
+              <Avatar
+                config={recoveryAvatar}
+                label="Tu personaje guardado"
+                className="waiting-avatar"
+              />
+            )}
+            <h1 id="entry-title">Reconectando con la sala…</h1>
+            {(status.player?.nickname ?? recoveryRecord?.nickname) && (
+              <p className="join-player-name">
+                {status.player?.nickname ?? recoveryRecord?.nickname}
+              </p>
+            )}
+            <ConnectionStatus state="connecting" label="Sala" />
+            <p className="entry-status" role="status">
+              Recuperando tu sesión. No cierres esta página.
+            </p>
+          </Panel>
         ) : terminal ? (
           <Panel className="join-panel">
             <h1 id="entry-title">
@@ -447,14 +514,22 @@ function JoinPage() {
             <p className="entry-status" role="status">
               {status.kind === "closed"
                 ? "El anfitrión cerró la sala."
-                : "Tu conexión con la sala se interrumpió. No intentaremos crear otra sesión automáticamente."}
+                : status.kind === "expired"
+                  ? "Tu sesión ya no está disponible. Puedes volver a unirte con el código de la sala."
+                  : "Tu conexión con la sala se interrumpió y la sesión no pudo recuperarse."}
             </p>
             <Button
               type="button"
               className="join-submit"
-              onClick={() => navigate("/")}
+              onClick={() => {
+                if (status.kind === "expired") {
+                  setStatus(undefined);
+                  setCode(recoveryRecord?.code ?? code);
+                  setNickname(recoveryRecord?.nickname ?? nickname);
+                } else navigate("/");
+              }}
             >
-              Volver al menú
+              {status.kind === "expired" ? "Volver a unirme" : "Volver al menú"}
             </Button>
           </Panel>
         ) : (

@@ -57,8 +57,8 @@ reservation and waits for the room connection plus a private `player:identify`
 request/reply to confirm its server-generated player ID. The player ID is
 matched against synchronized public membership; nickname equality and array
 ordering are not used to identify the local player. Leaving the route aborts
-pending HTTP work and leaves any late room connection. The browser does not
-automatically recover a dropped session.
+pending HTTP work and leaves any late room connection. Automatic reconnect and
+reload recovery use the stored Colyseus session token as documented below.
 
 For local development, start the server and web app with `pnpm dev`. Open
 `/host`, create a room, then scan its QR or visit `/join?code=ROOMCODE` on a
@@ -68,6 +68,26 @@ also exercises real admission, duplicate nicknames and voluntary leave against
 the local Colyseus server.
 
 ## Development smoke room
+
+### Browser session recovery (M2-007)
+
+The host and player routes store the current Colyseus reconnection token in
+`sessionStorage`, scoped to the configured server endpoint and role. Reloads
+call `Client.reconnect` and restore the same authoritative session; they do not
+create another room or player. Unexpected drops use the SDK's bounded retry
+policy. Explicit player departure, host closure and terminal recovery failure
+clear the stored record. Browser storage is best effort and does not extend the
+server's grace period. Recovery is limited to the same tab/browser and server
+instance. Automated real-client recovery coverage exercises host authority,
+player identity, avatar retention and single membership. Responsive real
+browser review remains pending.
+
+The installed SDK defaults `reconnection.minUptime` to 5 seconds. Both browser
+roles set it to zero so an early Wi-Fi drop is eligible for recovery. The SDK
+uses at most eight in-page reconnect attempts; reload recovery also retries at
+most eight times with capped exponential delays. A terminal `onLeave` clears
+the token; `onDrop` and transient `onError` retain it and leave the current
+view in its reconnecting state.
 
 The `smoke` room remains development-only and is not part of the party room
 contract.
@@ -89,7 +109,8 @@ Colyseus session, which closes the room through the server's existing host
 leave behavior. A room creation that resolves after navigation is immediately
 left, allowing that same server behavior to dispose the late room. The client
 removes its state, error and leave listeners when the host route unmounts.
-Automatic frontend reconnection and browser session recovery are not included.
+Automatic frontend reconnection uses the bounded SDK retry policy; reload
+recovery uses the same stored host token and never creates a replacement room.
 
 ## Shared-screen lobby and player QR (M2-004)
 
