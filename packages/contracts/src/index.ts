@@ -27,4 +27,5 @@ export type PublicPartyRoomState = {
   readonly status: RoomStatus;
   readonly playerCount: number;
   readonly maxPlayers: 16;
+  readonly players: readonly Player[];
 };

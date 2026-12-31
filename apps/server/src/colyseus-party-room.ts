@@ -1,10 +1,12 @@
-import { Room, type Client } from "@colyseus/core";
+import { Room, ServerError, type Client } from "@colyseus/core";
+import { randomUUID } from "node:crypto";
 import type { PartyRoomState } from "@party/contracts";
-import { PartyRoom } from "./party-room.ts";
+import { normalizeNickname, PartyRoom } from "./party-room.ts";
 import type { RoomCodeRegistry } from "./room-codes.ts";
 import {
   PartyRoomNetworkState,
   type PartyRoomNetworkStateInstance,
+  PublicPlayerNetworkState,
 } from "./party-room-state.ts";
 
 const HOST_CLOSE_MESSAGE = "host:close";
@@ -17,6 +19,7 @@ export class ColyseusPartyRoom extends Room<{
   #domain: PartyRoom | undefined;
   #hostSessionId: string | undefined;
   #closed = false;
+  readonly #playerBySession = new Map<string, string>();
 
   constructor(roomCodes?: RoomCodeRegistry) {
     super();
@@ -30,7 +33,7 @@ export class ColyseusPartyRoom extends Room<{
       const code = this.#roomCodes?.register(this.roomId);
       this.state.id = roomId;
       this.state.code = code ?? "";
-      this.maxClients = 1;
+      this.maxClients = 17;
       await this.setPrivate(true);
       await this.setMetadata({
         status: "LOBBY",
@@ -48,17 +51,62 @@ export class ColyseusPartyRoom extends Room<{
     }
   }
 
-  onAuth(client: Client) {
-    if (this.#closed || this.#hostSessionId !== undefined) return false;
-    this.#hostSessionId = client.sessionId;
-    return true;
+  onAuth(client: Client, options: unknown) {
+    if (this.#closed || !this.#domain) {
+      throw new ServerError(4403, "ROOM_CLOSED");
+    }
+    if (this.#hostSessionId === undefined) {
+      if (isRecord(options) && ("code" in options || "nickname" in options)) {
+        throw new ServerError(4403, "UNAUTHORIZED_ADMISSION");
+      }
+      this.#hostSessionId = client.sessionId;
+      return { role: "host" as const };
+    }
+
+    if (!isRecord(options) || typeof options.code !== "string") {
+      throw new ServerError(4403, "UNAUTHORIZED_ADMISSION");
+    }
+    let roomId: string | undefined;
+    try {
+      roomId = this.#roomCodes?.resolve(options.code);
+    } catch {
+      throw new ServerError(4400, "INVALID_ROOM_CODE");
+    }
+    if (!roomId) throw new ServerError(4404, "ROOM_NOT_FOUND");
+    if (roomId !== this.roomId) {
+      throw new ServerError(4403, "UNAUTHORIZED_ADMISSION");
+    }
+    if (typeof options.nickname !== "string") {
+      throw new ServerError(4400, "INVALID_NICKNAME");
+    }
+    const nickname = normalizeNickname(options.nickname);
+    if (!nickname) throw new ServerError(4400, "INVALID_NICKNAME");
+    if (this.#domain.snapshot().players.length >= 16) {
+      throw new ServerError(4409, "ROOM_FULL");
+    }
+    return { role: "player" as const, id: randomUUID(), nickname };
   }
 
-  onJoin() {
+  onJoin(client: Client, _options: unknown, auth: unknown) {
+    if (isPlayerAuth(auth)) {
+      try {
+        this.#domain?.addPlayer(auth.id, auth.nickname);
+      } catch {
+        throw new ServerError(4409, "ROOM_FULL");
+      }
+      this.#playerBySession.set(client.sessionId, auth.id);
+    }
     this.syncPublicState();
   }
 
   async onLeave(client: Client) {
+    const playerId = this.#playerBySession.get(client.sessionId);
+    if (playerId) {
+      this.#playerBySession.delete(client.sessionId);
+      this.#domain?.removePlayer(playerId);
+      this.syncPublicState();
+      return;
+    }
     if (client.sessionId === this.#hostSessionId) {
       await this.closeRoom();
     }
@@ -74,6 +122,7 @@ export class ColyseusPartyRoom extends Room<{
     if (this.#closed) return;
     this.#closed = true;
     this.#domain?.close();
+    this.#roomCodes?.release(this.roomId);
     this.state.status = "CLOSED";
     await this.setMetadata({
       status: "CLOSED",
@@ -91,10 +140,32 @@ export class ColyseusPartyRoom extends Room<{
     this.state.status = snapshot.status;
     this.state.playerCount = snapshot.players.length;
     this.state.maxPlayers = 16;
+    this.state.players.clear();
+    for (const player of snapshot.players) {
+      const publicPlayer = new PublicPlayerNetworkState();
+      publicPlayer.id = player.id;
+      publicPlayer.nickname = player.nickname;
+      this.state.players.push(publicPlayer);
+    }
     void this.setMetadata({
       status: snapshot.status,
       playerCount: snapshot.players.length,
       maxPlayers: 16,
     });
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isPlayerAuth(
+  value: unknown,
+): value is { role: "player"; id: string; nickname: string } {
+  return (
+    isRecord(value) &&
+    value.role === "player" &&
+    typeof value.id === "string" &&
+    typeof value.nickname === "string"
+  );
 }

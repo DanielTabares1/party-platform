@@ -21,6 +21,9 @@ M1
 - M1-003 - Added cryptographically generated room codes, server-local room
   resolution, synchronized code state, lifecycle cleanup and unit and
   multiplayer integration coverage.
+- M1-004 - Added code-based Colyseus player admission, server-generated player
+  identities, synchronized public player state, capacity enforcement, leave
+  cleanup and admission protocol documentation.
 
 ## Next task
 
@@ -42,6 +45,6 @@ None.
 
 ## Last verification
 
-On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` passes after M1-003. The
-suite includes 16 server tests, including room code generation, normalization,
-collision handling, synchronization and party room lifecycle.
+On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` and `pnpm build` pass after
+M1-004. The suite includes 19 server tests covering room lifecycle, code
+resolution, player admission, synchronized state and capacity boundaries.

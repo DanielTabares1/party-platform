@@ -11,6 +11,13 @@ import type {
 const MAX_PLAYERS = 16;
 const MAX_NICKNAME_LENGTH = 20;
 
+export function normalizeNickname(nickname: string): string | undefined {
+  const trimmed = nickname.trim();
+  return trimmed && [...trimmed].length <= MAX_NICKNAME_LENGTH
+    ? trimmed
+    : undefined;
+}
+
 type RoomErrorCode =
   | "ROOM_CLOSED"
   | "ROOM_FULL"
@@ -50,8 +57,8 @@ export class PartyRoom {
     if (this.#players.has(id)) throw new RoomError("DUPLICATE_PLAYER_ID");
     if (this.#players.size >= MAX_PLAYERS) throw new RoomError("ROOM_FULL");
 
-    const trimmed = nickname.trim();
-    if (!trimmed || [...trimmed].length > MAX_NICKNAME_LENGTH) {
+    const trimmed = normalizeNickname(nickname);
+    if (!trimmed) {
       throw new RoomError("INVALID_NICKNAME");
     }
     this.#players.set(id, Object.freeze({ id, nickname: trimmed }));
