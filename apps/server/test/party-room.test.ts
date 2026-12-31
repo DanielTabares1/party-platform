@@ -25,15 +25,17 @@ test("players sharing a nickname remain distinct by ID", () => {
     new RoomError("DUPLICATE_PLAYER_ID"),
   );
   assert.deepEqual(room.snapshot().players, [
-    { id: "one", nickname: "Ada" },
-    { id: "two", nickname: "Ada" },
+    { id: "one", nickname: "Ada", connected: true },
+    { id: "two", nickname: "Ada", connected: true },
   ]);
   room.removePlayer("one");
   assert.throws(
     () => room.removePlayer("one"),
     new RoomError("PLAYER_NOT_FOUND"),
   );
-  assert.deepEqual(room.snapshot().players, [{ id: "two", nickname: "Ada" }]);
+  assert.deepEqual(room.snapshot().players, [
+    { id: "two", nickname: "Ada", connected: true },
+  ]);
 });
 
 test("IDs must be nonblank and trimmed nicknames must have 1 to 20 Unicode code points", () => {
@@ -52,8 +54,8 @@ test("IDs must be nonblank and trimmed nicknames must have 1 to 20 Unicode code 
   room.addPlayer("one", " X ");
   room.addPlayer("two", ` ${longest} `);
   assert.deepEqual(room.snapshot().players, [
-    { id: "one", nickname: "X" },
-    { id: "two", nickname: longest },
+    { id: "one", nickname: "X", connected: true },
+    { id: "two", nickname: longest, connected: true },
   ]);
 });
 
@@ -98,6 +100,8 @@ test("snapshots cannot change membership, player data or room status", () => {
   assert.equal(Reflect.set(state.players[0], "nickname", "Bea"), false);
   Reflect.set(state.players, "length", 0);
   Reflect.set(state, "status", "CLOSED");
-  assert.deepEqual(room.snapshot().players, [{ id: "one", nickname: "Ada" }]);
+  assert.deepEqual(room.snapshot().players, [
+    { id: "one", nickname: "Ada", connected: true },
+  ]);
   assert.equal(room.snapshot().status, "LOBBY");
 });

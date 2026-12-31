@@ -18,12 +18,18 @@ export class ColyseusPartyRoom extends Room<{
   state = new PartyRoomNetworkState();
   #domain: PartyRoom | undefined;
   #hostSessionId: string | undefined;
+  #hostConnected = true;
+  readonly #reconnectionGracePeriodSeconds: number;
   #closed = false;
   readonly #playerBySession = new Map<string, string>();
 
-  constructor(roomCodes?: RoomCodeRegistry) {
+  constructor(
+    roomCodes?: RoomCodeRegistry,
+    reconnectionGracePeriodSeconds = 30,
+  ) {
     super();
     this.#roomCodes = roomCodes;
+    this.#reconnectionGracePeriodSeconds = reconnectionGracePeriodSeconds;
   }
 
   async onCreate() {
@@ -63,6 +69,8 @@ export class ColyseusPartyRoom extends Room<{
       return { role: "host" as const };
     }
 
+    if (!this.#hostConnected) throw new ServerError(4403, "HOST_DISCONNECTED");
+
     if (!isRecord(options) || typeof options.code !== "string") {
       throw new ServerError(4403, "UNAUTHORIZED_ADMISSION");
     }
@@ -76,6 +84,7 @@ export class ColyseusPartyRoom extends Room<{
     if (roomId !== this.roomId) {
       throw new ServerError(4403, "UNAUTHORIZED_ADMISSION");
     }
+    if (!this.#hostConnected) throw new ServerError(4403, "HOST_DISCONNECTED");
     if (typeof options.nickname !== "string") {
       throw new ServerError(4400, "INVALID_NICKNAME");
     }
@@ -95,6 +104,41 @@ export class ColyseusPartyRoom extends Room<{
         throw new ServerError(4409, "ROOM_FULL");
       }
       this.#playerBySession.set(client.sessionId, auth.id);
+    }
+    this.syncPublicState();
+  }
+
+  onDrop(client: Client) {
+    if (this.#closed) return;
+    if (client.sessionId === this.#hostSessionId) {
+      this.#hostConnected = false;
+      this.#roomCodes?.setAdmissionAvailable(this.roomId, false);
+      this.syncPublicState();
+      void this.allowReconnection(
+        client,
+        this.#reconnectionGracePeriodSeconds,
+      ).catch(() => this.closeRoom());
+      return;
+    }
+    const playerId = this.#playerBySession.get(client.sessionId);
+    if (!playerId) return;
+    this.#domain?.setPlayerConnected(playerId, false);
+    this.syncPublicState();
+    void this.allowReconnection(
+      client,
+      this.#reconnectionGracePeriodSeconds,
+    ).catch(() => {
+      // Colyseus calls onLeave after the expired reservation releases the player.
+    });
+  }
+
+  onReconnect(client: Client) {
+    if (client.sessionId === this.#hostSessionId) {
+      this.#hostConnected = true;
+      this.#roomCodes?.setAdmissionAvailable(this.roomId, true);
+    } else {
+      const playerId = this.#playerBySession.get(client.sessionId);
+      if (playerId) this.#domain?.setPlayerConnected(playerId, true);
     }
     this.syncPublicState();
   }
@@ -140,11 +184,13 @@ export class ColyseusPartyRoom extends Room<{
     this.state.status = snapshot.status;
     this.state.playerCount = snapshot.players.length;
     this.state.maxPlayers = 16;
+    this.state.hostConnected = this.#hostConnected;
     this.state.players.clear();
     for (const player of snapshot.players) {
       const publicPlayer = new PublicPlayerNetworkState();
       publicPlayer.id = player.id;
       publicPlayer.nickname = player.nickname;
+      publicPlayer.connected = player.connected;
       this.state.players.push(publicPlayer);
     }
     void this.setMetadata({

@@ -61,7 +61,16 @@ export class PartyRoom {
     if (!trimmed) {
       throw new RoomError("INVALID_NICKNAME");
     }
-    this.#players.set(id, Object.freeze({ id, nickname: trimmed }));
+    this.#players.set(
+      id,
+      Object.freeze({ id, nickname: trimmed, connected: true }),
+    );
+  }
+
+  setPlayerConnected(id: PlayerId, connected: boolean): void {
+    const player = this.#players.get(id);
+    if (!player) throw new RoomError("PLAYER_NOT_FOUND");
+    this.#players.set(id, Object.freeze({ ...player, connected }));
   }
 
   removePlayer(id: PlayerId): void {

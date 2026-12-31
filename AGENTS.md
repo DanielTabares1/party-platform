@@ -63,8 +63,11 @@ Do not read every document by default.
 - Prefer targeted searches over full repository scans.
 - Use rg to locate symbols and references.
 - Read relevant file sections when possible.
-- Avoid generated files, dependencies and build outputs.
-- Summarize large command outputs.
+- Avoid scanning dependencies, generated files and build
+  outputs unless required for the current task.
+- When dependency API verification is required, inspect
+  only the relevant installed package declarations or
+  official documentation matching its installed version.- Summarize large command outputs.
 - Do not repeat documentation in responses.
 - Ask only questions that block implementation.
 

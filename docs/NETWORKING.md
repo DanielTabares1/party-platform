@@ -10,7 +10,8 @@ authorized as its host. The room is private; later connections must use the
 player admission flow below.
 
 The synchronized `PublicPartyRoomState` contains `id`, `status`, `code`,
-`playerCount`, `maxPlayers`, and public player `id` and `nickname` pairs.
+`playerCount`, `maxPlayers`, `hostConnected`, and public player `id`,
+`nickname` and `connected` fields.
 Initial values are `LOBBY`, a generated six-character room code, `0`, `16`,
 and an empty player list. Codes use
 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, are generated with Node.js cryptographic
@@ -21,13 +22,16 @@ no public room enumeration; only the code-based admission route resolves a
 submitted code. Reservations are released
 when room creation fails or the room closes or disposes, so codes can be reused
 afterward. A code does not grant host privileges.
-Host identity and any connection credentials are kept server-side and are not
-included in state or logs. Matchmaking metadata mirrors the public status,
+Host identity and recovery credentials are private and are not included in
+state or logs. Matchmaking metadata mirrors the public status,
 player count and capacity.
 
 The host may send the `host:close` message with any payload (ignored) to close
-the room. Other senders are ignored. A host disconnect closes the domain and
-disposes the Colyseus room immediately. Closing is terminal; the room is locked
+the room. Other senders are ignored. A temporary host disconnect preserves the
+room and code for the reconnection grace period and rejects new admissions.
+The admission endpoint returns `HOST_DISCONNECTED` during that period. An
+expired host session closes the domain and disposes the Colyseus room.
+Closing is terminal; the room is locked
 and disconnected, and future admission is rejected. Colyseus generates a new
 room for each later `create("party")` request.
 
@@ -41,10 +45,11 @@ session. Direct room-ID joins without admission options are rejected. The
 private party room allows 17 connections total: one host and 16 players; seat
 reservations and the Colyseus client limit enforce the boundary during
 concurrent requests. Failed reservations expire under Colyseus seat
-reservation handling. Public state contains only players' public identities,
-alongside an authoritative count. Player leave removes domain membership and
-updates state and matchmaking metadata. Host closure locks and disconnects the
-entire room and releases its code.
+reservation handling. Unexpected player drops retain membership and their slot
+until recovery or grace expiration. Voluntary leave removes membership
+immediately. Colyseus reconnection tokens authorize recovery for the same
+session; tokens are not part of public state or logs. Host closure locks and
+disconnects the entire room and releases its code.
 
 ## Development smoke room
 

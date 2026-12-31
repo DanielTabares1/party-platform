@@ -12,11 +12,14 @@ import { SmokeRoom } from "./smoke-room.ts";
 import { RoomCodeRegistry } from "./room-codes.ts";
 import { normalizeNickname } from "./party-room.ts";
 
-export function createAppServer(development = false) {
+export function createAppServer(
+  development = false,
+  reconnectionGracePeriodSeconds = getReconnectionGracePeriod(),
+) {
   const roomCodes = new RoomCodeRegistry();
   class RegisteredPartyRoom extends ColyseusPartyRoom {
     constructor() {
-      super(roomCodes);
+      super(roomCodes, reconnectionGracePeriodSeconds);
     }
   }
 
@@ -75,6 +78,12 @@ export function createAppServer(development = false) {
           if (!roomId) {
             return Response.json({ error: "ROOM_NOT_FOUND" }, { status: 404 });
           }
+          if (!roomCodes.isAdmissionAvailable(body.code)) {
+            return Response.json(
+              { error: "HOST_DISCONNECTED" },
+              { status: 503 },
+            );
+          }
           try {
             const reservation = await matchMaker.joinById(roomId, {
               code: body.code,
@@ -109,4 +118,9 @@ export function createAppServer(development = false) {
       ),
     }),
   });
+}
+
+function getReconnectionGracePeriod(): number {
+  const configured = Number(process.env.PARTY_RECONNECTION_GRACE_SECONDS ?? 30);
+  return Number.isFinite(configured) && configured > 0 ? configured : 30;
 }

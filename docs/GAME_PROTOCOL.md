@@ -4,7 +4,8 @@
 
 `PublicPartyRoomState` is the network-safe room projection: server-generated
 room `id`, `status` (`LOBBY` or `CLOSED`), `playerCount`, fixed `maxPlayers`
-capacity of 16, and each player's public `id` and `nickname`. It deliberately
+capacity of 16, `hostConnected`, and each player's public `id`, `nickname` and
+`connected` status. It deliberately
 omits the domain's host ID and all connection credentials. It includes a
 stable six-character `code` from
 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. Codes are unique among active party rooms.
@@ -26,10 +27,23 @@ validates the code and nickname during `onAuth`; a room ID by itself never
 authorizes admission. The client consumes the returned Colyseus seat
 reservation. Admission errors are JSON `{ "error": code }` with one of
 `INVALID_ROOM_CODE`, `ROOM_NOT_FOUND`, `ROOM_CLOSED`, `ROOM_FULL`,
-`INVALID_NICKNAME`, or `UNAUTHORIZED_ADMISSION`.
+`INVALID_NICKNAME`, `UNAUTHORIZED_ADMISSION`, or `HOST_DISCONNECTED`.
 
 The server creates each player's UUID and binds it to the authorized session.
-The synchronized `players` array contains only each player's public `id` and
-trimmed `nickname`; `playerCount` equals authoritative domain membership. The
-host is excluded from this list and the 16 player slots. Disconnect removes
-the player immediately. Closing a room disconnects its host and all players.
+The synchronized `players` array contains only each player's public identity,
+nickname and connection status; `playerCount` equals authoritative domain
+membership. The host is excluded from this list and the 16 player slots.
+Unexpected disconnection reserves membership and the slot for the reconnection
+grace period. Voluntary departure removes it immediately. Closing a room
+disconnects its host and all players.
+
+## Session recovery (M1-005)
+
+Colyseus `onDrop` and `allowReconnection(client, seconds)` reserve the original
+session for a configurable grace period (30 seconds by default, configured by
+`PARTY_RECONNECTION_GRACE_SECONDS`). Clients recover with the SDK's
+`Client.reconnect(room.reconnectionToken)` API. The token is private client
+state and is never included in synchronized room state or server logs. A
+successful recovery keeps the original player ID or host authority. Player
+expiration releases its slot; host expiration closes the room and releases its
+code. New player admissions are rejected while the host is disconnected.

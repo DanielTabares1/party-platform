@@ -23,6 +23,19 @@ function waitForPlayerCount(
   });
 }
 
+function waitForState(
+  room: Room<unknown, PublicPartyRoomState>,
+  predicate: (state: PublicPartyRoomState) => boolean,
+) {
+  return new Promise<PublicPartyRoomState>((resolve) => {
+    const check = (state: PublicPartyRoomState) => {
+      if (predicate(state)) resolve(state);
+      else room.onStateChange.once(check);
+    };
+    check(room.state);
+  });
+}
+
 test("host creation exposes isolated public state and rejects direct admission", {
   timeout: 10000,
 }, async (t) => {
@@ -108,6 +121,188 @@ test("host disconnection disposes its room", { timeout: 10000 }, async (t) => {
   const state = await nextState(replacement);
   assert.equal(state.status, "LOBBY");
   await replacement.leave();
+});
+
+test("players retain identity and slot across a temporary disconnect", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t, false, 2);
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  const initial = await nextState(host);
+  const admission = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Ada" }),
+  });
+  const player = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await admission.json());
+  const joined = await nextState(player);
+  const playerId = joined.players[0].id;
+  const token = player.reconnectionToken;
+  assert.equal("reconnectionToken" in joined, false);
+  player.reconnection.enabled = false;
+  const disconnectedState = waitForPlayerCount(host, 1);
+  await player.leave(false);
+  const disconnected = await disconnectedState;
+  assert.equal(disconnected.players[0].connected, false);
+
+  const unrelatedHost = await new Client(endpoint).create<PublicPartyRoomState>(
+    "party",
+  );
+  await nextState(unrelatedHost);
+  const privateToken = token.slice(token.indexOf(":") + 1);
+  await assert.rejects(
+    new Client(endpoint).reconnect(`${unrelatedHost.roomId}:${privateToken}`),
+  );
+  await unrelatedHost.leave();
+
+  const recovered = await new Client(endpoint).reconnect<PublicPartyRoomState>(
+    token,
+  );
+  const restored = await waitForState(
+    host,
+    (state) => state.players[0]?.connected === true,
+  );
+  assert.equal(restored.players[0].id, playerId);
+  assert.equal(restored.players[0].connected, true);
+  assert.equal(recovered.roomId, player.roomId);
+  await recovered.leave();
+  await host.leave();
+});
+
+test("only one concurrent recovery can claim a disconnected player session", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t, false, 2);
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  const initial = await nextState(host);
+  const admission = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Ada" }),
+  });
+  const player = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await admission.json());
+  await nextState(player);
+  const token = player.reconnectionToken;
+  player.reconnection.enabled = false;
+  const disconnected = waitForState(
+    host,
+    (state) => state.players[0]?.connected === false,
+  );
+  await player.leave(false);
+  await disconnected;
+
+  const attempts = await Promise.allSettled([
+    new Client(endpoint).reconnect<PublicPartyRoomState>(token),
+    new Client(endpoint).reconnect<PublicPartyRoomState>(token),
+  ]);
+  const successful = attempts.filter(
+    (attempt) => attempt.status === "fulfilled",
+  );
+  assert.equal(successful.length, 1);
+  const restored = await waitForState(
+    host,
+    (state) => state.players[0]?.connected === true,
+  );
+  assert.equal(restored.players.length, 1);
+  const recovered = attempts.find((attempt) => attempt.status === "fulfilled");
+  assert(recovered?.status === "fulfilled");
+  await recovered.value.leave();
+  await host.leave();
+});
+
+test("host reconnection preserves room code and blocks admission while dropped", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t, false, 2);
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  const initial = await nextState(host);
+  const observerAdmission = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Observer" }),
+  });
+  const observer = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(
+    await observerAdmission.json(),
+  );
+  await nextState(observer);
+  const token = host.reconnectionToken;
+  host.reconnection.enabled = false;
+  const disconnectedState = waitForState(
+    observer,
+    (state) => !state.hostConnected,
+  );
+  await host.leave(false);
+  const disconnected = await disconnectedState;
+  const blocked = await fetch(`${endpoint}/party/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: initial.code, nickname: "Ada" }),
+  });
+  assert.equal(blocked.status, 503);
+  assert.deepEqual(await blocked.json(), { error: "HOST_DISCONNECTED" });
+  const recovered = await new Client(endpoint).reconnect<PublicPartyRoomState>(
+    token,
+  );
+  const restored = await waitForState(
+    recovered,
+    (state) => state.hostConnected,
+  );
+  assert.equal(restored.code, disconnected.code);
+  assert.equal(restored.hostConnected, true);
+  const hostClosed = new Promise<void>((resolve) =>
+    recovered.onLeave.once(() => resolve()),
+  );
+  const observerClosed = new Promise<void>((resolve) =>
+    observer.onLeave.once(() => resolve()),
+  );
+  recovered.send("host:close");
+  await Promise.all([hostClosed, observerClosed]);
+});
+
+test("expired player slots are released and expired host sessions close the room", {
+  timeout: 10000,
+}, async (t) => {
+  const endpoint = await start(t, false, 0.1);
+  const host = await new Client(endpoint).create<PublicPartyRoomState>("party");
+  const initial = await nextState(host);
+  const join = async () =>
+    fetch(`${endpoint}/party/join`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: initial.code, nickname: "Ada" }),
+    });
+  const admission = await join();
+  const player = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(await admission.json());
+  player.reconnection.enabled = false;
+  const releasedState = waitForPlayerCount(host, 0);
+  await player.leave(false);
+  await releasedState;
+  const replacementAdmission = await join();
+  assert.equal(replacementAdmission.status, 200);
+  const replacement = await new Client(
+    endpoint,
+  ).consumeSeatReservation<PublicPartyRoomState>(
+    await replacementAdmission.json(),
+  );
+  await nextState(replacement);
+  const token = host.reconnectionToken;
+  host.reconnection.enabled = false;
+  const replacementClosed = new Promise<void>((resolve) =>
+    replacement.onLeave.once(() => resolve()),
+  );
+  await host.leave(false);
+  await replacementClosed;
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await assert.rejects(new Client(endpoint).reconnect(token));
+  assert.equal((await join()).status, 404);
 });
 
 test("players join by code and receive synchronized public identities", {

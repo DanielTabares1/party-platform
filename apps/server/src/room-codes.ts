@@ -37,6 +37,7 @@ export function normalizeRoomCode(input: string): string {
 export class RoomCodeRegistry {
   readonly #byCode = new Map<string, string>();
   readonly #byRoom = new Map<string, string>();
+  readonly #admissionUnavailable = new Set<string>();
   readonly #createCode: () => string;
 
   constructor(createCode: () => string = generateRoomCode) {
@@ -60,10 +61,21 @@ export class RoomCodeRegistry {
     return this.#byCode.get(normalizeRoomCode(input));
   }
 
+  setAdmissionAvailable(roomId: string, available: boolean): void {
+    if (available) this.#admissionUnavailable.delete(roomId);
+    else this.#admissionUnavailable.add(roomId);
+  }
+
+  isAdmissionAvailable(input: string): boolean {
+    const roomId = this.resolve(input);
+    return roomId !== undefined && !this.#admissionUnavailable.has(roomId);
+  }
+
   release(roomId: string): void {
     const code = this.#byRoom.get(roomId);
     if (code === undefined) return;
     this.#byRoom.delete(roomId);
+    this.#admissionUnavailable.delete(roomId);
     if (this.#byCode.get(code) === roomId) this.#byCode.delete(code);
   }
 }

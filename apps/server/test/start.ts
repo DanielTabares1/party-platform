@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { createAppServer } from "../src/server.ts";
 
-export async function start(t: TestContext, development = false) {
-  const server = createAppServer(development);
+export async function start(
+  t: TestContext,
+  development = false,
+  reconnectionGracePeriodSeconds = 30,
+) {
+  const server = createAppServer(development, reconnectionGracePeriodSeconds);
   t.after(() => server.gracefullyShutdown(false));
   await server.listen(0, "127.0.0.1");
   const address = server.transport.server?.address();

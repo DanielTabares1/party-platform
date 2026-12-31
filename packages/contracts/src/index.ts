@@ -12,6 +12,7 @@ export type RoomStatus = "LOBBY" | "CLOSED";
 export type Player = {
   readonly id: PlayerId;
   readonly nickname: string;
+  readonly connected: boolean;
 };
 
 export type PartyRoomState = {
@@ -27,5 +28,6 @@ export type PublicPartyRoomState = {
   readonly status: RoomStatus;
   readonly playerCount: number;
   readonly maxPlayers: 16;
+  readonly hostConnected: boolean;
   readonly players: readonly Player[];
 };

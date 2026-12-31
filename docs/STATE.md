@@ -24,6 +24,9 @@ M1
 - M1-004 - Added code-based Colyseus player admission, server-generated player
   identities, synchronized public player state, capacity enforcement, leave
   cleanup and admission protocol documentation.
+- M1-005 - Added Colyseus player and host reconnection, configurable grace
+  periods, public connection status, expiration cleanup, integration coverage
+  and session recovery documentation.
 
 ## Next task
 
@@ -46,5 +49,5 @@ None.
 ## Last verification
 
 On Node.js 26.15.1 and pnpm 12.31.0, `pnpm check` and `pnpm build` pass after
-M1-004. The suite includes 19 server tests covering room lifecycle, code
-resolution, player admission, synchronized state and capacity boundaries.
+M1-005. The server suite includes 23 passing tests, including player and host
+recovery, grace expiration and concurrent recovery.

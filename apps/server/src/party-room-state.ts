@@ -3,6 +3,7 @@ import { schema, t } from "@colyseus/schema";
 export const PublicPlayerNetworkState = schema({
   id: t.string(),
   nickname: t.string(),
+  connected: t.boolean().default(true),
 });
 
 export const PartyRoomNetworkState = schema({
@@ -11,6 +12,7 @@ export const PartyRoomNetworkState = schema({
   status: t.string().default("LOBBY"),
   playerCount: t.number().default(0),
   maxPlayers: t.number().default(16),
+  hostConnected: t.boolean().default(true),
   players: t.array(PublicPlayerNetworkState),
 });
 
