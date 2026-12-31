@@ -93,3 +93,13 @@ for easier reading from the shared screen. The host lobby keeps its sixteen-slot
 grid, server-generated room code and local QR. The player avatar editor continues
 to use the existing 48-pixel choice and action targets across portrait and
 landscape layouts.
+
+## Digital controller buttons (M3-003)
+
+`TouchButton` in `apps/web/src/TouchButton.tsx` uses native button semantics,
+Pointer Events, pointer capture and independent active pointer IDs. It reports
+press/release transitions, releases on cancellation, capture loss, blur, hidden
+document, disable and unmount. `DigitalInputState` provides renderer-independent
+button snapshots and change subscriptions. The `/__dev` route includes a
+four-button controller preview and live digital state; this module is only
+loaded in development builds.
